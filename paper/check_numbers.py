@@ -22,6 +22,9 @@ grow = lambda m: S["accuracy"][m]["tokens"]["ko_nfd"] / S["accuracy"][m]["tokens
 gpt = T["GPT-4o (o200k)"]["tokens"]["eng_Latn"]
 read_time = [C[m]["conditions"]["ko"]["read_time_ratio"][0] for m in C]
 tokens = [C[m]["conditions"]["ko"]["token_ratio"][0] for m in C]
+mid = [v["median_paired_time_ratio"]["ko"] for v in F.values()]
+assert all(a < b for a, b in zip(mid, tokens))
+share = lambda r, c: f"{100 * r['most_common_pick_share'][c]:.0f}\\%"
 fixed = [v["fixed_ms_per_request"][0] / 1000 for v in F.values()]
 nfd_time = lambda m: "{:.2f} times [{:.2f}, {:.2f}]".format(*C[m]["conditions"]["ko_nfd"]["read_time_ratio"])
 
@@ -40,7 +43,10 @@ expected = [
     *["from {:,} to {:,}".format(served(m)["original_tokens"], served(m)["served_tokens"]) for m in (Q, H)],
     f"scored {acc(H, 'ko')} in Korean", f"``A'' for {100 * S['accuracy'][H]['most_common_pick_share']['ko']:.0f}\\%",
     f"it scored {alt(H, 'ko_native')}, and {alt(H, 'ko_text')}", f"fell to {alt(L, 'ko_chat')}", f"one letter {100 * W[L]['most_common_pick_share']['ko_chat']:.0f}\\%",
-    f"took {min(read_time):.2f} to {max(read_time):.2f} times the English reading time for {min(tokens):.2f} to {max(tokens):.2f} times",
+    f"took {min(mid):.2f} to {max(mid):.2f} times the English reading time in the median round, for {min(tokens):.2f} to {max(tokens):.2f} times",
+    f"the range is {min(read_time):.2f} to {max(read_time):.2f}", f"{read_time[-1]:.2f} for {tokens[-1]:.2f} times the tokens", "gave {:.2f} [{:.2f}, {:.2f}]".format(*C[H]["conditions"]["ko_nfd"]["read_time_ratio"]),
+    f"from {share(W[Q], 'ko_raw')} to {share(W[Q], 'ko_raw_nfd')} for Qwen3, from {share(S['accuracy'][L], 'ko')} to {share(S['accuracy'][L], 'ko_nfd')} for Llama 3.2 and "
+    f"from {share(S['accuracy'][G], 'ko')} to {share(S['accuracy'][G], 'ko_nfd')} for Gemma 3",
     f"{nfd_time(L)} in Llama 3.2 and {nfd_time(G)} in Gemma 3", f"fixed cost of {min(fixed):.2f} to {max(fixed):.2f} seconds",
 ]
 wrong = [e for e in expected if e not in tex]

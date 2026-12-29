@@ -18,10 +18,10 @@
 The same content takes a different number of tokens in different languages, and the same Korean text takes a different number of tokens depending on how it is stored.
 We measure both effects. Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the tokens of English.
 Decomposed Hangul (Unicode NFD), which looks identical on screen, is a larger problem: in the 16 distinct tokenizers that do not recompose it, it takes 2.5 to 11.3 times the tokens of composed Korean,
-and it lowers reading comprehension to chance level in the three small models we score on it.
+and it lowers the accuracy of choosing the right answer letter to about chance in the three small models we score on it.
 Two models whose original tokenizer recomposes such text lose that protection when plain text is sent to one version of llama.cpp: for Qwen3 0.6B the prompt grows 3.1 times and accuracy falls from 48.3\% to 26.0\%.
 Converting text to NFC first restores the original input for all 300 prompts in all four models.
-On a laptop, the time to read a short Korean passage grows less than its token count.
+On a laptop, the time to read a short Korean passage grew less than its token count in the median round of every model.
 \end{abstract}
 
 \section{Introduction}
@@ -93,7 +93,9 @@ Gemma 3 1B & original token ids & $\times$3.3 & 45.0\% & 24.7\% & 20.3 [14.0, 26
 \end{tabular}
 \end{table}
 
-Decomposition lowers accuracy to about chance in every model scored on it (Table~\ref{tab:nfd}, Figure~\ref{fig:accuracy}a). Gemma shows the same drop when asked through its chat template (21.7 points [14.7, 29.0]).
+Decomposition lowers letter-choice accuracy to about chance in every model scored on it (Table~\ref{tab:nfd}, Figure~\ref{fig:accuracy}a). Gemma shows the same drop when asked through its chat template (21.7 points [14.7, 29.0]).
+The models also crowd onto one letter: the share of the most common choice rises from 30\% to 69\% for Qwen3, from 42\% to 54\% for Llama 3.2 and from 37\% to 44\% for Gemma 3.
+These scores therefore show that the answer is lost, not whether the model fails to understand the passage or only to pick a letter.
 
 \paragraph{Protection can be lost in serving.} The original tokenizers of Qwen3 and HyperCLOVA X convert text to NFC, so with them the two forms give identical input. In the llama.cpp build we used, this step is not applied to these models.
 None of the 300 decomposed prompts gave the original ids. The prompts grew from 71,077 to 223,031 tokens for Qwen3 and from 53,422 to 472,347 for HyperCLOVA X. We scored this condition for Qwen3 only.
@@ -112,7 +114,9 @@ Llama 3.2 fell to 24.3\% in the chat format, choosing one letter 89\% of the tim
 \label{fig:cost}
 \end{figure}
 
-Korean passages took 1.20 to 1.35 times the English reading time for 1.21 to 1.63 times the tokens (Figure~\ref{fig:cost}). Decomposed passages took 9.45 times [8.79, 10.20] in Llama 3.2 and 3.48 times [3.28, 3.68] in Gemma 3.
+Korean passages took 1.10 to 1.38 times the English reading time in the median round, for 1.21 to 1.63 times the tokens, and less than the token ratio in every model.
+By the planned measure, the ratio of means, the range is 1.20 to 1.35 (Figure~\ref{fig:cost}); there HyperCLOVA X is an exception, 1.34 for 1.21 times the tokens, because of one disturbed round.
+The same tokens timed again under the decomposed label, where no such round occurred, gave 1.10 [1.02, 1.19]. Decomposed passages took 9.45 times [8.79, 10.20] in Llama 3.2 and 3.48 times [3.28, 3.68] in Gemma 3.
 A line fitted to all rounds suggests a fixed cost of 0.05 to 0.22 seconds per request, which would explain why time grows less than tokens on passages this short. We did not test longer ones.
 
 We could not measure the energy of inference itself. The processor drew about 20\,W while idle, because other programs were running, and about 21\,W while reading. Total energy ratios therefore repeat the time ratios.
@@ -122,7 +126,7 @@ Accuracy and time come from four models of 0.5 to 1 billion parameters; larger m
 The serving result concerns one version of one server. All test sets were translated from English, which may lengthen the Korean side. The multiplier for a Hugging Face tokenizer may differ from that of the library a model was trained with.
 
 \section{Conclusion}
-For Korean, how text is stored can matter more than which tokenizer reads it. Decomposed Hangul multiplies tokens and removed almost all measurable comprehension in the small models we tested, and a normalizer in the original tokenizer is no guarantee that the server applies it.
+For Korean, how text is stored can matter more than which tokenizer reads it. Decomposed Hangul multiplies tokens and brought multiple-choice accuracy to about chance in the small models we tested, and a normalizer in the original tokenizer is no guarantee that the server applies it.
 Applications that accept Korean text should normalize it to NFC before the model sees it.
 
 \section*{Availability}
