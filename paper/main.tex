@@ -1,0 +1,145 @@
+\documentclass[11pt]{article}
+\usepackage[textwidth=6.75in,textheight=9in]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{natbib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\title{Same Glyphs, Broken Input: The Cost of Korean and of\\Decomposed Hangul in Language Models}
+\author{ohhyeongeun}
+\date{30 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The same content takes a different number of tokens in different languages, and the same Korean text takes a different number of tokens depending on how it is stored.
+We measure both effects. Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the tokens of English.
+Decomposed Hangul (Unicode NFD), which looks identical on screen, is a larger problem: in the 16 distinct tokenizers that do not recompose it, it takes 2.5 to 11.3 times the tokens of composed Korean,
+and it lowers reading comprehension to chance level in the three small models we score on it.
+Two models whose original tokenizer recomposes such text lose that protection when plain text is sent to one version of llama.cpp: for Qwen3 0.6B the prompt grows 3.1 times and accuracy falls from 48.3\% to 26.0\%.
+Converting text to NFC first restores the original input for all 300 prompts in all four models.
+On a laptop, the time to read a short Korean passage grows less than its token count.
+\end{abstract}
+
+\section{Introduction}
+Commercial language models charge by the token, and the number of tokens needed for the same content varies widely between languages \citep{petrov2023,ahia2023}.
+Recent work links that number to energy and context length \citep{ruf2026}. Korean has a second source of variation that has nothing to do with content.
+Unicode allows a syllable such as \emph{han} to be stored as one code point (composed, NFC) or as two or three letters called jamo (decomposed, NFD).
+The two forms are canonically equivalent and look the same, so a user cannot see which one is being sent. Decomposed text is common in file names created on macOS.
+
+We ask four questions. How many more tokens does Korean take than English in current tokenizers? What does decomposition do to that number? Does it also change the answers?
+And does measured time follow the token count?
+
+The first question has been studied, and our values for GPT-4 and GPT-4o agree with earlier ones \citep{ruf2026}. The nearest work to the third is that of \citet{lee2026}, who show that jamo-level typing errors reduce accuracy in Korean.
+Our text contains no errors: only its encoding changes. \citet{ghosh2026} study alternative tokenizations of an unchanged string, whereas here the string itself changes while its meaning and appearance do not.
+We did not carry out a systematic literature review.
+
+\section{Method}
+\paragraph{Tokens.} We count tokens for 27 tokenizers, 8 of them from Korean developers released since 2024, on the 1,012 parallel sentences of the FLORES-200 test split \citep{nllb2022}, without special tokens.
+The language ratio is the summed count in Korean divided by that in English. Intervals are 95\% percentile intervals from 2,000 bootstrap draws of source articles. NTREX-128 \citep{federmann2022} serves as a replication.
+Tokenizers with identical counts in all 14 languages are treated as one, which leaves 21.
+
+\paragraph{Accuracy.} We draw 300 Belebele questions \citep{bandarkar2023}, one per passage, and use the same questions in every condition.
+Four models run as 8-bit files in llama.cpp (build b13793) on a laptop's integrated graphics: Qwen3 0.6B, Llama 3.2 1B, Gemma 3 1B and HyperCLOVA X SEED 0.5B.
+The answer is the most probable of the letters A to D, so chance is 25\%. In the main runs we send token ids made by each model's original tokenizer.
+In the \emph{plain text} condition the server tokenizes the text itself. Intervals resample questions.
+
+\paragraph{Time.} We time 48 passages (about 100 English tokens each) in 12 rounds, with the order of conditions shuffled in each round, together with the processor's own energy counter.
+
+\paragraph{Order of decisions.} Questions, hypotheses, main metrics and the tokenizer list were written down before any result was computed.
+Moving to 8-bit files on the integrated graphics was an amendment made before results. The plain-text condition and the alternative prompt formats were added after the first accuracy results, and the fixed-cost estimate after the timing run.
+
+\section{Results}
+\subsection{Tokens}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figs/tokens.pdf}
+\caption{(a) Korean tokens divided by English tokens for the same content. (b) Tokens of decomposed Korean divided by tokens of composed Korean. FLORES-200, 1,012 sentences; 95\% intervals over source articles, mostly narrower than the markers.
+Years are those of the earliest product listed. Kanana~1.5 is a Korean model with the Llama~3 tokenizer and is shown there.}
+\label{fig:tokens}
+\end{figure}
+
+For the 22 products released since 2024 the Korean ratio runs from 0.89 (A.X) to 1.92 (GLM 4.5) (Figure~\ref{fig:tokens}a). The median is 1.48 for the 14 from other developers and 1.12 for the 8 from Korean developers.
+The latter depends on how duplicates are counted: it is 1.22 over distinct tokenizers. Our planned summary, the median over distinct tokenizers since 2024 with each shared one assigned to its first developer, is 1.30.
+A ratio below 1 partly reflects a higher English count: A.X uses 7\% more tokens than GPT-4o for English, but also 5\% fewer for Korean than GPT-4o uses for English.
+The ranking of tokenizers is almost the same on NTREX-128 (rank correlation 0.99).
+
+Five of the 21 distinct tokenizers recompose decomposed Hangul and return exactly the same counts for both forms. In the other 16 the decomposed text takes 2.51 to 11.31 times the tokens (Figure~\ref{fig:tokens}b).
+The largest multipliers belong to tokenizers that handle composed Korean well, because they have the most to lose.
+
+\subsection{Accuracy}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figs/accuracy.pdf}
+\caption{Accuracy on 300 Korean Belebele questions, with 95\% intervals. The dotted line is chance. (a) The same questions in composed and in decomposed Hangul. (b) Composed Korean in four prompt formats; ``answer in words'' was run for two models.}
+\label{fig:accuracy}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Effect of decomposed Hangul on 300 Korean questions. ``Tokens'' is the growth of the whole prompt. Drops are paired, in percentage points, with 95\% intervals.}
+\label{tab:nfd}
+\begin{tabular}{llrrrl}
+\toprule
+Model & Input sent as & Tokens & Composed & Decomposed & Drop \\
+\midrule
+Qwen3 0.6B & plain text & $\times$3.1 & 48.3\% & 26.0\% & 22.3 [15.0, 29.7] \\
+Llama 3.2 1B & original token ids & $\times$7.8 & 44.3\% & 27.0\% & 17.3 [10.0, 24.3] \\
+Gemma 3 1B & original token ids & $\times$3.3 & 45.0\% & 24.7\% & 20.3 [14.0, 26.7] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Decomposition lowers accuracy to about chance in every model scored on it (Table~\ref{tab:nfd}, Figure~\ref{fig:accuracy}a). Gemma shows the same drop when asked through its chat template (21.7 points [14.7, 29.0]).
+
+\paragraph{Protection can be lost in serving.} The original tokenizers of Qwen3 and HyperCLOVA X convert text to NFC, so with them the two forms give identical input. In the llama.cpp build we used, this step is not applied to these models.
+None of the 300 decomposed prompts gave the original ids. The prompts grew from 71,077 to 223,031 tokens for Qwen3 and from 53,422 to 472,347 for HyperCLOVA X. We scored this condition for Qwen3 only.
+The gap is known to the project's developers, and a pull request that extends normalization to more tokenizer types was open when we checked on 30 December 2026.\footnote{\url{https://github.com/ggml-org/llama.cpp/pull/30708}}
+Normalizing the text to NFC before sending it restored the original ids for all 300 prompts in each of the four models.
+
+\paragraph{Prompt format matters as much.} With the planned format, an English scaffold and a choice of letter, HyperCLOVA X scored 24.0\% in Korean while choosing ``A'' for 97\% of questions.
+With a Korean scaffold it scored 51.0\%, and 46.3\% when it had to write out one of the options (Figure~\ref{fig:accuracy}b). Its first score therefore measures letter choice, not reading.
+Llama 3.2 fell to 24.3\% in the chat format, choosing one letter 89\% of the time. These results should not be used to rank models; only comparisons within one format are meaningful.
+
+\subsection{Time and energy}
+\begin{figure}[t]
+\centering
+\includegraphics[width=.82\linewidth]{../figs/cost.pdf}
+\caption{Time relative to English against tokens relative to English, for reading (a) and writing (b) the same passages. Bars are 95\% intervals over 12 rounds; the dotted line is proportionality. One disturbed round widens HyperCLOVA X's intervals for reading Korean and writing Japanese.}
+\label{fig:cost}
+\end{figure}
+
+Korean passages took 1.20 to 1.35 times the English reading time for 1.21 to 1.63 times the tokens (Figure~\ref{fig:cost}). Decomposed passages took 9.45 times [8.79, 10.20] in Llama 3.2 and 3.48 times [3.28, 3.68] in Gemma 3.
+A line fitted to all rounds suggests a fixed cost of 0.05 to 0.22 seconds per request, which would explain why time grows less than tokens on passages this short. We did not test longer ones.
+
+We could not measure the energy of inference itself. The processor drew about 20\,W while idle, because other programs were running, and about 21\,W while reading. Total energy ratios therefore repeat the time ratios.
+
+\section{Limitations}
+Accuracy and time come from four models of 0.5 to 1 billion parameters; larger models may cope better with decomposed text. All text was fully decomposed, so we do not know the harm when only a file name or a few words are.
+The serving result concerns one version of one server. All test sets were translated from English, which may lengthen the Korean side. The multiplier for a Hugging Face tokenizer may differ from that of the library a model was trained with.
+
+\section{Conclusion}
+For Korean, how text is stored can matter more than which tokenizer reads it. Decomposed Hangul multiplies tokens and removed almost all measurable comprehension in the small models we tested, and a normalizer in the original tokenizer is no guarantee that the server applies it.
+Applications that accept Korean text should normalize it to NFC before the model sees it.
+
+\section*{Availability}
+Code, the analysis plan and all results are at \url{https://github.com/ohhyeongeun/hangul-normalization-llm-cost}. This work was produced with substantial AI assistance and has not been peer reviewed.
+
+\section*{Acknowledgments}
+Experiments in this work were run and tracked with OpenResearch~\citep{openresearch}.
+
+\begin{thebibliography}{9}
+\bibitem[Ahia et al.(2023)]{ahia2023} O.~Ahia, S.~Kumar, H.~Gonen, J.~Kasai, D.~R. Mortensen, N.~A. Smith, and Y.~Tsvetkov. Do all languages cost the same? Tokenization in the era of commercial language models. arXiv:2305.13707, 2023.
+\bibitem[alphaXiv(2026)]{openresearch} alphaXiv. OpenResearch: The local-first harness and workspace for research agents. 2026. \url{https://github.com/alphaXiv/OpenResearch}.
+\bibitem[Bandarkar et al.(2023)]{bandarkar2023} L.~Bandarkar, D.~Liang, B.~Muller, M.~Artetxe, S.~N. Shukla, D.~Husa, N.~Goyal, A.~Krishnan, L.~Zettlemoyer, and M.~Khabsa. The Belebele benchmark: A parallel reading comprehension dataset in 122 language variants. arXiv:2308.16884, 2023.
+\bibitem[Federmann et al.(2022)]{federmann2022} C.~Federmann, T.~Kocmi, and Y.~Xin. NTREX-128 -- News test references for MT evaluation of 128 languages. In \emph{Proceedings of the First Workshop on Scaling Up Multilingual Evaluation}, 2022.
+\bibitem[Ghosh and Jyothi(2026)]{ghosh2026} P.~Ghosh and P.~Jyothi. Language models are not equally robust to non-canonical tokenization across languages. arXiv:2607.26831, 2026.
+\bibitem[Lee and Lee(2026)]{lee2026} S.~Lee and H.~Lee. Quantifying and mitigating Korean jamo-level typographical vulnerabilities in large language models. arXiv:2608.30229, 2026.
+\bibitem[NLLB Team(2022)]{nllb2022} NLLB Team. No language left behind: Scaling human-centered machine translation. arXiv:2207.04672, 2022.
+\bibitem[Petrov et al.(2023)]{petrov2023} A.~Petrov, E.~La Malfa, P.~H.~S. Torr, and A.~Bibi. Language model tokenizers introduce unfairness between languages. arXiv:2305.15425, 2023.
+\bibitem[Ruf and Detyniecki(2026)]{ruf2026} B.~Ruf and M.~Detyniecki. The language energy tax: Tokenization, prompt language, and inference cost in multilingual LLMs. arXiv:2612.18774, 2026.
+\end{thebibliography}
+\end{document}

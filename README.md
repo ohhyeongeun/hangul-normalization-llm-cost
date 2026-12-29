@@ -5,7 +5,7 @@
 > times the tokens of normal Korean and pushes reading accuracy to chance level in every model we scored on it. Two models whose original tokenizer repairs such text lose
 > that protection when plain text is sent to llama.cpp, build b13793. Converting text to NFC first avoids the problem. Reading time grows less than token count on short passages.
 
-AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
+영문 논문 초안: [paper/main.pdf](paper/main.pdf). AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
 
 ## 결론
 
@@ -112,6 +112,7 @@ AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
 ```sh
 uv run --locked python figs/make.py   # 저장된 결과로 그림 다시 그리기, 인터넷 불필요
 uv run --locked pytest                # 시험 (처음에 Belebele를 내려받습니다)
+uv run --locked python paper/check_numbers.py  # 논문의 수치를 결과와 대조
 uv run --locked python run_survey.py  # 토큰 수(약 3분)와 정답률(노트북에서 약 2시간)
 uv run --locked python run_wording.py # 질문 형식과 서버 토크나이저 (약 2시간)
 uv run --locked python run_cost.py    # 시간과 전력 (약 40분, Windows 전용)
