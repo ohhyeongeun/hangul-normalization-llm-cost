@@ -2,7 +2,7 @@
 
 > **Abstract.** We measure what the same content costs in Korean and in English across 27 tokenizers and in models of 0.5 to 4 billion parameters. Among tokenizers released since
 > 2024, Korean takes 0.89 to 1.92 times the English tokens. Decomposed Hangul (Unicode NFD) is the larger problem: without a normaliser it takes 2.5 to 11.3
-> times the tokens of normal Korean, and a fully decomposed passage helps a model no more than no passage at all. This holds from 0.6B to 4B parameters, and prompt length alone does not explain it. Two models whose original tokenizer repairs such text lose
+> times the tokens of normal Korean, and a fully decomposed passage helps a model no more than no passage at all. We see no sign that larger models, up to 4B parameters, resist, and prompt length alone does not explain it. Two models whose original tokenizer repairs such text lose
 > that protection when plain text is sent to llama.cpp, build b13793. Converting text to NFC first avoids the problem. Reading time grows less than token count on short passages.
 
 영문 논문 초안: [paper/main.pdf](paper/main.pdf). AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
@@ -10,7 +10,7 @@
 ## 결론
 
 1. **풀린 자모(NFD)는 비용뿐 아니라 답도 망가뜨립니다.** `한글`이 `ㅎㅏㄴㄱㅡㄹ`처럼 자모로 쪼개져 저장된 글입니다. 화면에서는 똑같아 보입니다. 이를 합쳐 주지 않는 토크나이저에서는 토큰이 2.5~11.3배로 늘고,
-   지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것과 비슷한 수준**으로 떨어졌습니다. 0.6B부터 4B까지 크기를 키워도 같았습니다.
+   지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것과 비슷한 수준**으로 떨어졌습니다. Qwen3를 0.6B에서 4B까지 키워도 견디는 기미가 없었습니다.
 2. **원래 토크나이저의 보호가 실제 서버에서는 빠질 수 있습니다.** Qwen3와 HyperCLOVA X의 원래 토크나이저는 자모를 다시 합칩니다. 그러나 같은 글을 llama.cpp(b13793)에 그대로 보내면 이 단계가 빠져
    토큰이 각각 3.1배, 8.8배가 되고, Qwen3의 정답률은 48.3%에서 26.0%로 떨어졌습니다.
 3. **해결은 간단합니다.** 모델에 보내기 전에 NFC로 합치면 됩니다. 시험한 네 모델의 300문제 모두에서 입력이 원래대로 돌아왔습니다.
@@ -65,6 +65,7 @@
 
 위 시험은 글자 고르기로만 쟀기 때문에, 지문을 못 읽은 것인지 글자를 못 고른 것인지 가려 주지 않습니다. 그래서 질문과 보기는 그대로 두고 **지문만** 풀어서 다시 쟀습니다.
 비교할 기준은 25%가 아니라 '지문 없음'입니다. 지문이 없어도 모델은 26~43%를 맞힙니다.
+Qwen3와 HyperCLOVA X의 결과는 **서버가 자모를 합쳐 주지 않을 때**의 값입니다. 원래 토크나이저를 쓰면 두 입력이 같아 피해가 없습니다.
 
 ![지문을 푼 비율과 모델 크기에 따른 정답률](figs/reading.svg)
 
@@ -79,8 +80,8 @@
 | Qwen3 4B (글자 고르기) | 80.3% | 41.7% | 43.0% | 74.3% |
 
 - **글자 고르기만의 문제가 아닙니다.** 답을 글로 쓰게 해도 풀린 지문의 점수는 지문이 없을 때보다 높지 않았습니다.
-- **큰 모델도 견디지 못했습니다.** Qwen3 4B는 지문에서 얻는 이득을 거의 다 잃었습니다(추정 104%, 95% 구간 91 ~ 118%). 점수로는 0.6B가 19.0%p, 4B가 38.7%p 떨어졌는데, 큰 모델은 지문에서 얻는 것이 많아 잃을 것도 많기 때문입니다.
-- **길이만으로는 설명되지 않습니다.** 관계없는 한국어를 붙여 길이를 똑같이 늘리면 4B는 6.0%p만 떨어졌습니다. 다만 0.6B는 그것만으로도 9.7%p 떨어졌습니다. 이 조건에는 길이와 산만함이 섞여 있습니다.
+- **4B 모델도 견디지 못했습니다.** Qwen3 4B는 지문에서 얻는 이득을 거의 다 잃었습니다(추정 104%, 95% 구간 91 ~ 118%). 점수로는 0.6B가 19.0%p, 4B가 38.7%p 떨어졌는데, 큰 모델은 지문에서 얻는 것이 많아 잃을 것도 많기 때문입니다.
+- **길이만으로는 설명되지 않습니다.** 관계없는 한국어를 붙여 길이를 똑같이 늘리면 4B는 6.0%p만 떨어졌습니다. 다만 0.6B는 그것만으로도 9.7%p 떨어졌습니다. 이 조건에는 길이와 산만함이 섞여 있으며, 둘도 피해의 일부를 설명합니다.
 - **일부만 풀려도 손해가 있을 수 있습니다.** 단어의 25%를 풀면 HyperCLOVA X는 4.3%p(-0.3 ~ 9.0), Gemma는 6.3%p(0.7 ~ 11.7) 떨어졌습니다. 5%를 풀었을 때는 뚜렷한 차이를 확인하지 못했습니다. 구간으로 보면 각각 3.7%p와 5.3%p 하락까지 가능합니다.
 
 ## 시간과 전력
@@ -117,7 +118,8 @@
 
 ## 한계
 
-- 시간은 0.5~1B 크기의 모델 네 개로, 정답률은 최대 4B까지 쟀습니다. 상용 서비스에 쓰이는 훨씬 큰 모델은 시험하지 못했습니다. 크기 비교는 Qwen3 한 종류의 4비트 파일로 했습니다.
+- 시간은 0.5~1B 크기의 모델 네 개로, 정답률은 최대 4B까지 쟀습니다. 상용 서비스에 쓰이는 훨씬 큰 모델은 시험하지 못했습니다. 크기 비교는 Qwen3 한 종류의 4비트 파일로 했고, 크기에 따라 잃는 비율이 달라지는지는 확정하지 못했습니다.
+- 모든 정답률 시험은 같은 300문제를 씁니다. 여러 시험의 결과가 일치하는 것은 새 문제로 다시 확인한 것과는 다릅니다.
 - FLORES, NTREX, Belebele은 영어에서 번역한 글입니다. 번역문은 원래 한국어로 쓴 글보다 길 수 있습니다.
 - 일부만 풀린 글은 지문의 단어를 무작위로 골라 만들었습니다. 파일 이름처럼 특정 부분만 풀린 실제 글과는 다를 수 있습니다.
 - 서버 시험은 llama.cpp의 한 버전과 네 모델 파일에 대한 것입니다. 다른 서버나 상용 API는 시험하지 않았습니다.
