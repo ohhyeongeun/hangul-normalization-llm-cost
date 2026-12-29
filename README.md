@@ -1,8 +1,8 @@
 # 한국어는 AI에서 얼마나 더 비싼가: 토큰, 시간, 그리고 풀린 자모
 
-> **Abstract.** We measure what the same content costs in Korean and in English across 27 tokenizers and four small models. Among tokenizers released since
+> **Abstract.** We measure what the same content costs in Korean and in English across 27 tokenizers and in models of 0.5 to 4 billion parameters. Among tokenizers released since
 > 2024, Korean takes 0.89 to 1.92 times the English tokens. Decomposed Hangul (Unicode NFD) is the larger problem: without a normaliser it takes 2.5 to 11.3
-> times the tokens of normal Korean and pushes reading accuracy to chance level in every model we scored on it. Two models whose original tokenizer repairs such text lose
+> times the tokens of normal Korean, and a fully decomposed passage helps a model no more than no passage at all. This holds from 0.6B to 4B parameters, and prompt length alone does not explain it. Two models whose original tokenizer repairs such text lose
 > that protection when plain text is sent to llama.cpp, build b13793. Converting text to NFC first avoids the problem. Reading time grows less than token count on short passages.
 
 영문 논문 초안: [paper/main.pdf](paper/main.pdf). AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
@@ -10,7 +10,7 @@
 ## 결론
 
 1. **풀린 자모(NFD)는 비용뿐 아니라 답도 망가뜨립니다.** `한글`이 `ㅎㅏㄴㄱㅡㄹ`처럼 자모로 쪼개져 저장된 글입니다. 화면에서는 똑같아 보입니다. 이를 합쳐 주지 않는 토크나이저에서는 토큰이 2.5~11.3배로 늘고,
-   정답률은 4지선다 찍기 수준(25%)으로 떨어졌습니다.
+   지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것과 비슷한 수준**으로 떨어졌습니다. 0.6B부터 4B까지 크기를 키워도 같았습니다.
 2. **원래 토크나이저의 보호가 실제 서버에서는 빠질 수 있습니다.** Qwen3와 HyperCLOVA X의 원래 토크나이저는 자모를 다시 합칩니다. 그러나 같은 글을 llama.cpp(b13793)에 그대로 보내면 이 단계가 빠져
    토큰이 각각 3.1배, 8.8배가 되고, Qwen3의 정답률은 48.3%에서 26.0%로 떨어졌습니다.
 3. **해결은 간단합니다.** 모델에 보내기 전에 NFC로 합치면 됩니다. 시험한 네 모델의 300문제 모두에서 입력이 원래대로 돌아왔습니다.
@@ -52,14 +52,36 @@
 | Gemma 3 1B | 원래 토크나이저 | 3.3 | 45.0% | 24.7% | 20.3%p (14.0 ~ 26.7) |
 | Gemma 3 1B | 원래 토크나이저, 대화 형식 | – | 42.3% | 20.7% | 21.7%p (14.7 ~ 29.0) |
 
-- 풀린 자모를 주면 답이 한 글자로 몰립니다(가장 많이 고른 글자의 비율: Qwen3 30% → 69%, Llama 42% → 54%, Gemma 37% → 44%). 그래서 이 점수는 답을 맞히지 못하게 된다는 증거이지, 지문을 이해하지 못한 것인지 글자를 고르지 못한 것인지는 가려 주지 않습니다. 이를 가리는 실험을 진행 중입니다.
+- 풀린 자모를 주면 답이 한 글자로 몰립니다(가장 많이 고른 글자의 비율: Qwen3 30% → 69%, Llama 42% → 54%, Gemma 37% → 44%). 그래서 이 표만으로는 지문을 이해하지 못한 것인지 글자를 고르지 못한 것인지 알 수 없습니다. 아래에서 따로 쟀습니다.
 - Qwen3와 HyperCLOVA X는 원래 토크나이저를 쓰면 두 입력이 완전히 같아지므로 정답률도 같습니다. 따로 잰 결과가 아닙니다.
-- HyperCLOVA X도 글을 서버에 그대로 보내면 토큰이 53,422개에서 472,347개로 늘었습니다. 이 경우의 정답률은 재지 않았습니다.
+- HyperCLOVA X도 글을 서버에 그대로 보내면 토큰이 53,422개에서 472,347개로 늘었습니다.
 - llama.cpp의 이 차이는 개발자들이 이미 알고 있으며 [수정안(#30708)](https://github.com/ggml-org/llama.cpp/pull/30708)이 올라와 있습니다(2026-12-30 기준 미병합). 이미 변환된 모델 파일은 수정 뒤에도 보호되지 않을 수 있다는
   의견이 그 논의에 있습니다. 여기서 더한 것은 한국어에서의 피해 크기입니다.
 
 **질문 형식이 점수를 크게 바꿉니다.** HyperCLOVA X는 처음 정한 형식(영어 틀, 글자 고르기)에서 한국어 24.0%였는데, 97%를 'A'로 답했습니다. 틀을 한국어로 바꾸면 51.0%, 답을 글로 쓰게 하면 46.3%입니다.
 처음 점수는 한국어 실력이 아니라 글자 고르기 방식의 결과입니다. Llama 3.2도 대화 형식에서 24.3%로 떨어졌습니다. 이 표로 모델의 순위를 매기지 마세요. 같은 형식 안에서의 비교만 의미가 있습니다.
+
+## 지문을 읽지 못하는 것인가
+
+위 시험은 글자 고르기로만 쟀기 때문에, 지문을 못 읽은 것인지 글자를 못 고른 것인지 가려 주지 않습니다. 그래서 질문과 보기는 그대로 두고 **지문만** 풀어서 다시 쟀습니다.
+비교할 기준은 25%가 아니라 '지문 없음'입니다. 지문이 없어도 모델은 26~43%를 맞힙니다.
+
+![지문을 푼 비율과 모델 크기에 따른 정답률](figs/reading.svg)
+
+*Belebele 한국어 300문제, 선은 95% 구간, 점선은 찍기 수준. (a) 지문의 단어 중 일부만 풀었을 때, 답을 글로 쓰게 함. (b) Qwen3의 크기별 결과, 글자 고르기. 초록은 지문을 풀지 않고 관계없는 한국어로 길이만 맞춘 경우.*
+
+| 모델 (답하는 방식) | 일반 지문 | 풀린 지문 | 지문 없음 | 길이만 맞춘 일반 지문 |
+|---|---|---|---|---|
+| HyperCLOVA X 0.5B (글로 쓰기) | 46.3% | 32.3% | 33.7% | 43.7% |
+| Gemma 3 1B (글로 쓰기) | 47.7% | 27.3% | 33.3% | – |
+| Qwen3 0.6B (글자 고르기) | 44.0% | 25.0% | 26.0% | 34.3% |
+| Qwen3 1.7B (글자 고르기) | 62.0% | 33.0% | 34.7% | 58.3% |
+| Qwen3 4B (글자 고르기) | 80.3% | 41.7% | 43.0% | 74.3% |
+
+- **글자 고르기만의 문제가 아닙니다.** 답을 글로 쓰게 해도 풀린 지문의 점수는 지문이 없을 때보다 높지 않았습니다.
+- **큰 모델도 견디지 못했습니다.** Qwen3 4B는 지문에서 얻는 이득을 거의 다 잃었습니다(추정 104%, 95% 구간 91 ~ 118%). 점수로는 0.6B가 19.0%p, 4B가 38.7%p 떨어졌는데, 큰 모델은 지문에서 얻는 것이 많아 잃을 것도 많기 때문입니다.
+- **길이만으로는 설명되지 않습니다.** 관계없는 한국어를 붙여 길이를 똑같이 늘리면 4B는 6.0%p만 떨어졌습니다. 다만 0.6B는 그것만으로도 9.7%p 떨어졌습니다. 이 조건에는 길이와 산만함이 섞여 있습니다.
+- **일부만 풀려도 손해가 있을 수 있습니다.** 단어의 25%를 풀면 HyperCLOVA X는 4.3%p(-0.3 ~ 9.0), Gemma는 6.3%p(0.7 ~ 11.7) 떨어졌습니다. 5%를 풀었을 때는 뚜렷한 차이를 확인하지 못했습니다. 구간으로 보면 각각 3.7%p와 5.3%p 하락까지 가능합니다.
 
 ## 시간과 전력
 
@@ -83,8 +105,9 @@
 
 - **토큰 비율**: 같은 문장 묶음의 토큰 합계 비율입니다. 특수 토큰은 뺐습니다. 구간은 원문 기사를 단위로 2,000번 다시 뽑아 구했습니다.
 - **정답률**: Belebele에서 지문이 겹치지 않게 300문제를 시드로 뽑아 모든 언어와 조건에 똑같이 썼습니다. A~D 중 모델이 가장 높게 본 글자를 답으로 삼았습니다.
-- **모델**: 8비트로 줄인 파일을 llama.cpp(b13793, Vulkan)로 노트북 내장 그래픽에서 돌렸습니다. '원래 토크나이저'는 Hugging Face 토크나이저가 만든 번호를 서버에 넣은 경우입니다.
-- 질문, 주 지표, 가설, 토크나이저 목록은 결과를 보기 전에 [PLAN.md](PLAN.md)에 적었습니다. 질문 형식과 서버 토크나이저 시험은 첫 결과를 본 뒤 더한 것이며, 시간의 고정 부분 추정도 측정 뒤에 정했습니다.
+- **모델**: 8비트(크기 비교는 4비트)로 줄인 파일을 llama.cpp(b13793, Vulkan)로 노트북 내장 그래픽에서 돌렸습니다. '원래 토크나이저'는 Hugging Face 토크나이저가 만든 번호를 서버에 넣은 경우입니다.
+- 질문, 주 지표, 가설, 토크나이저 목록은 결과를 보기 전에 [PLAN.md](PLAN.md)에 적었습니다. 질문 형식, 서버 토크나이저, 지문 이해 시험은 앞선 결과를 본 뒤 더한 것입니다.
+  지문 이해 시험의 조건과 판정 기준은 그 시험의 점수가 나오기 전에 적었습니다. 시간의 고정 부분 추정은 측정 뒤에 정했습니다.
 
 | 가설 | 결과 |
 |---|---|
@@ -94,9 +117,9 @@
 
 ## 한계
 
-- 정답률과 시간은 0.5~1B 크기의 작은 모델 네 개로 쟀습니다. 큰 모델이 풀린 자모를 더 잘 견디는지는 모릅니다.
+- 시간은 0.5~1B 크기의 모델 네 개로, 정답률은 최대 4B까지 쟀습니다. 상용 서비스에 쓰이는 훨씬 큰 모델은 시험하지 못했습니다. 크기 비교는 Qwen3 한 종류의 4비트 파일로 했습니다.
 - FLORES, NTREX, Belebele은 영어에서 번역한 글입니다. 번역문은 원래 한국어로 쓴 글보다 길 수 있습니다.
-- 글 전체가 풀린 자모인 경우만 쟀습니다. 파일 이름처럼 일부만 섞인 경우의 피해는 재지 않았습니다.
+- 일부만 풀린 글은 지문의 단어를 무작위로 골라 만들었습니다. 파일 이름처럼 특정 부분만 풀린 실제 글과는 다를 수 있습니다.
 - 서버 시험은 llama.cpp의 한 버전과 네 모델 파일에 대한 것입니다. 다른 서버나 상용 API는 시험하지 않았습니다.
 - 토큰 수는 공개된 토크나이저로 셌습니다. XLM-R은 원래 SentencePiece가 아니라 Hugging Face 토크나이저의 값입니다.
 
@@ -116,6 +139,8 @@ uv run --locked pytest                # 시험 (처음에 Belebele를 내려받�
 uv run --locked python paper/check_numbers.py  # 논문의 수치를 결과와 대조
 uv run --locked python run_survey.py  # 토큰 수(약 3분)와 정답률(노트북에서 약 2시간)
 uv run --locked python run_wording.py # 질문 형식과 서버 토크나이저 (약 2시간)
+uv run --locked python run_dose.py    # 지문을 푼 비율별 정답률 (약 2시간)
+uv run --locked python run_size.py    # 모델 크기와 길이 (약 2시간 30분)
 uv run --locked python run_cost.py    # 시간과 전력 (약 40분, Windows 전용)
 ```
 

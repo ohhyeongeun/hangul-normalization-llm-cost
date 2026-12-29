@@ -47,6 +47,10 @@ MODELS = {
                                "gguf": "mradermacher/HyperCLOVAX-SEED-Text-Instruct-0.5B-GGUF",
                                "file": "HyperCLOVAX-SEED-Text-Instruct-0.5B.Q8_0.gguf", "sha": "7331ed116c4dc7e23f5212f58b440b74945bd336"},
 }
+# one precision for the size ladder; the tokenizer only supplies the four answer letters, the server reads the text itself
+MODELS["Qwen3 0.6B Q4"] = {"tokenizer": "Qwen/Qwen3-0.6B", "gguf": "unsloth/Qwen3-0.6B-GGUF", "file": "Qwen3-0.6B-Q4_K_M.gguf", "sha": "50968a4468ef4233ed78cd7c3de230dd1d61a56b"}
+MODELS["Qwen3 1.7B Q4"] = {"tokenizer": "Qwen/Qwen3-0.6B", "gguf": "unsloth/Qwen3-1.7B-GGUF", "file": "Qwen3-1.7B-Q4_K_M.gguf", "sha": "d7f544eead698dbd1f15126ef60b45a1e1933222"}
+MODELS["Qwen3 4B Q4"] = {"tokenizer": "Qwen/Qwen3-0.6B", "gguf": "unsloth/Qwen3-4B-GGUF", "file": "Qwen3-4B-Q4_K_M.gguf", "sha": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120"}
 LLAMA = {"tag": "b13793", "sha256": "28b10b5de1dda70fd482254c165fc43b081ff696482aab792651de31e6ef547d",
          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13793/llama-b13793-bin-win-vulkan-x64.zip"}
 BELEBELE_SHA = "c8e56b6fb6e58e7000e648ffb8828375ac7c059b"

@@ -102,6 +102,29 @@ def cost(res):
     save(fig, str(HERE / "cost"))
 
 
+def reading(dose, size):
+    fig, (a, b) = figure_grid(1, 2, width=WIDE, ratio=0.42, sharey=True, gridspec_kw={"width_ratios": [1, 1.1]})
+    for k, (m, color, mark) in enumerate((("HyperCLOVA X SEED 0.5B", PALETTE["orange"], "s"), ("Gemma 3 1B", PALETTE["blue"], "o"))):
+        v = [dose[m]["accuracy"]["words_" + c] for c in ("d0", "d5", "d25", "d100", "none")]
+        dots(a, [i + .12 * (2 * k - 1) for i in range(5)], v, color, mark, label=m.replace(" SEED 0.5B", " 0.5B"))
+    a.set_xticks(range(5), ["0%", "5%", "25%", "100%", "No\npassage"])
+    a.set_xlabel("Words of the passage decomposed")
+    a.set_ylabel("Korean questions answered correctly (%)")
+    models = [m for m in size if m.startswith("Qwen3")]
+    kinds = (("d0", "Composed", PALETTE["blue"], "o"), ("pad", "Composed, padded to equal length", PALETTE["green"], "^"),
+             ("d100", "Decomposed", PALETTE["red"], "X"), ("none", "No passage", BASELINE, "D"))
+    for k, (c, name, color, mark) in enumerate(kinds):
+        dots(b, [i + .15 * (k - 1.5) for i in range(len(models))], [size[m]["accuracy"][c] for m in models], color, mark, label=name)
+    b.set_xticks(range(len(models)), [m.replace("Qwen3 ", "").replace(" Q4", "") for m in models])
+    b.set_xlabel("Qwen3 model size (parameters)")
+    for ax in (a, b):
+        ax.axhline(25, color="black", lw=.7, ls=":")
+        ax.set_ylim(0, 100)
+        ax.legend(loc="upper left")
+    panel_labels([a, b])
+    save(fig, str(HERE / "reading"))
+
+
 if __name__ == "__main__":
     read = lambda n: json.loads((HERE.parent / "results" / n).read_text(encoding="utf8"))
     use_style()
@@ -109,3 +132,4 @@ if __name__ == "__main__":
     tokens(s)
     accuracy(s, read("wording.json")["summary"])
     cost(read("cost.json")["summary"])
+    reading(read("dose.json")["summary"], read("size.json")["summary"])

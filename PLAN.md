@@ -48,3 +48,33 @@ Two further checks, prompted by a review of the baseline.
 
 **Answer in words.** No letters are shown; the model writes out one of the four options, enforced by a grammar. Decoding is greedy, so the first tokens weigh most. Qwen3 is the reference model and English the positive control.
 - HyperCLOVA X's low Korean score is read as *letter choice* if its Korean interval here lies above 25%. If it includes 25%, the reason stays open.
+
+## Addition 5 (committed before any score of this experiment)
+A second review pointed out that every decomposed condition was scored by letter, and that models then crowd onto one letter (Qwen3 30% to 69% of picks). Falling letter scores may not mean lost comprehension.
+
+- **Setup.** The same 300 Korean questions, Korean scaffold, sent as text through the server's tokenizer. Only the passage is decomposed: 0, 5, 25 or 100% of its Hangul words, chosen by seed and nested. A fifth condition leaves the passage out. Each is scored by letter and by writing the answer out.
+- **Primary.** HyperCLOVA X, answers in words, accuracy at 0% minus 100%, paired, 95% interval.
+- **Reading.** *Comprehension is lost* if that interval is above 0 and the interval of 100% minus no passage includes 0. *Partly lost* if the first interval is above 0 and the second is too. *Letter choice only* if the in-words interval includes 0 while the letter interval is above 0. Anything else is inconclusive.
+- **Mixed text.** The 5 and 25% doses are described with intervals. "Harmless" is not claimed from an interval that includes 0; the largest drop it allows is stated.
+- **Secondary.** The same for Gemma 3. If its in-words score with a composed passage is not above its no-passage score, that format says nothing for Gemma.
+
+## Addition 6 (committed before any score of this experiment, while the run of Addition 5 was still going)
+A third review raised two gaps. Every model so far has about 1B parameters or fewer. And decomposed text is many times longer, so a drop could come from length alone.
+
+- **Setup.** Qwen3 at 0.6B, 1.7B and 4B, all at 4-bit (Q4_K_M), because 8-bit weights of the larger ones do not fit this laptop. The same 300 questions, Korean scaffold, text through the server's tokenizer, scored by letter (Qwen3 0.6B scored only 30% in words). The passage is composed, fully decomposed, absent, or *padded*: composed, with words of 12 unrelated Korean passages around it, half before and half after, up to the token count of the decomposed prompt.
+- **Also** HyperCLOVA X at 8 bits with answers in words, the primary setting of Addition 5, for the length control.
+- **Primary.** (a) Accuracy composed minus decomposed at the largest size that ran. (b) That drop at the largest size minus the drop at 0.6B, on the same questions. Paired, 95% intervals.
+- **Reading, size.** The damage *persists* if (a) is above 0. It *shrinks with size* if (b) is below 0 and *grows* if (b) is above 0; otherwise a trend is not established. With 300 questions (b) has an interval of roughly ±10 points, so only large changes can be seen. A size whose composed score is not above its no-passage score says nothing. Sizes are also compared by the share of the passage's benefit that is lost.
+- **Reading, length.** If padded minus decomposed is above 0, decomposition does harm beyond length. Padding also adds distracting text, so this control is strict. If it includes 0 and composed minus padded is above 0, length or clutter could explain the drop.
+- **4B.** It is reported as not run if it does not load, or if a speed test that shows no scores projects more than three hours. Then 1.7B is the largest size.
+
+## Reading note for Addition 6 (30 December 2026, about 05:00 KST, when the first and smallest model was a third done and no larger model had started)
+A larger model that reads better has more to lose, so a drop in points can grow even if every size loses the same share. The verdict of Addition 6 is reported as committed, but the share of the passage's benefit that is lost is given first. The padded control mixes length with distracting text; a low padded score will not be blamed on length.
+
+## Addition 7 (committed at the same time, before any score of this experiment)
+- **Setup.** The same 300 questions and Korean scaffold, text through the server's tokenizer. HyperCLOVA X answers in words (primary); Qwen3 4B at 4 bits answers by letter.
+- **Conditions.** The question's own passage or another question's, each composed and fully decomposed. The other passage is the one with the closest decomposed token count. A fifth condition, *side*, keeps the right passage composed and adds decomposed text of unrelated passages before it, in a field labelled as unrelated, up to the length of the decomposed prompt.
+- **Primary.** (right minus wrong, composed) minus (right minus wrong, decomposed), paired, 95% interval, HyperCLOVA X.
+- **Reading.** *Content is lost* if the primary interval is above 0 and right minus wrong, decomposed, includes 0; *partly lost* if both are above 0. The largest effect still allowed and the share of content kept are reported either way. If right minus wrong, composed, is not above 0, the test says nothing.
+- **Length.** If side minus right decomposed is above 0, length alone does not explain the drop. If composed minus side is above 0 as well, a long or strange prompt does part of the harm.
+- **Last step.** This is the final experiment of this study before its release, whatever it shows.

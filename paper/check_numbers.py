@@ -6,6 +6,7 @@ from statistics import median
 HERE = pathlib.Path(__file__).resolve().parent
 read = lambda n: json.loads((HERE.parent / "results" / n).read_text(encoding="utf8"))
 tex = " ".join((HERE / "main.tex").read_text(encoding="utf8").split())
+DO, SI = read("dose.json")["summary"], read("size.json")
 S, W, C, F = read("survey.json"), read("wording.json")["summary"], read("cost.json")["summary"], read("cost_fit.json")
 Q, L, G, H = S["accuracy"]
 T = {t["label"]: t for t in S["tokenizers"]}
@@ -28,6 +29,32 @@ share = lambda r, c: f"{100 * r['most_common_pick_share'][c]:.0f}\\%"
 fixed = [v["fixed_ms_per_request"][0] / 1000 for v in F.values()]
 nfd_time = lambda m: "{:.2f} times [{:.2f}, {:.2f}]".format(*C[m]["conditions"]["ko_nfd"]["read_time_ratio"])
 
+
+def reading():
+    p1 = lambda x: f"{100 * x:.1f}" if round(100 * x, 1) >= 0 else f"$-{-100 * x:.1f}$"
+    iv = lambda v: f"[{p1(v[1])}, {p1(v[2])}]"
+    size = SI["summary"]
+    small, big, hc = size["Qwen3 0.6B Q4"], size["Qwen3 4B Q4"], size[H]
+    a = lambda m, c: p1(DO[m]["accuracy"]["words_" + c][0]) + r"\%"
+    drop = lambda m, c: DO[m]["drop_from_d0"]["words_" + c]
+    share = lambda m: "{:.2f} [{:.2f}, {:.2f}]".format(*SI["trend"]["share_of_passage_benefit_lost"][m])
+    change = SI["trend"]["change_in_drop"]
+    floor = [s["accuracy"]["none"][0] for s in size.values()] + [s["accuracy"][f + "_none"][0] for s in DO.values() for f in ("letter", "words")]
+    whole = [W[Q]["accuracy"]["ko_raw_nfd"][0], *(S["accuracy"][m]["accuracy"]["ko_nfd"][0] for m in (L, G))]
+    assert all(s["pad_minus_d100"][1] > 0 for s in size.values())
+    return [
+        f"falls to between {p1(min(whole))}\\% and {p1(max(whole))}\\%", f"answer {100 * min(floor):.0f}\\% to {100 * max(floor):.0f}\\% of the questions without",
+        f"HyperCLOVA X scored {a(H, 'd0')} with a composed passage, {a(H, 'd100')} with a decomposed one and {a(H, 'none')} with none",
+        f"is {p1(drop(H, 'd100')[0])} points {iv(drop(H, 'd100'))}, and decomposed minus none is {p1(DO[H]['d100_minus_none']['words'][0])} {iv(DO[H]['d100_minus_none']['words'])}",
+        f"Gemma 3 gave {a(G, 'd0')}, {a(G, 'd100')} and {a(G, 'none')}, a drop of {p1(drop(G, 'd100')[0])} points {iv(drop(G, 'd100'))}",
+        f"the drop was {p1(drop(H, 'd25')[0])} points {iv(drop(H, 'd25'))} for HyperCLOVA X and {p1(drop(G, 'd25')[0])} {iv(drop(G, 'd25'))} for Gemma 3",
+        f"up to {p1(drop(H, 'd5')[2])} and {p1(drop(G, 'd5')[2])} points", f"was {share('Qwen3 0.6B Q4')} at 0.6B and {share('Qwen3 4B Q4')} at 4B",
+        f"grew from {p1(small['d0_minus']['d100'][0])} to {p1(big['d0_minus']['d100'][0])}, a change of {p1(change[0])} {iv(change)}",
+        f"by {p1(big['pad_minus_d100'][0])} points {iv(big['pad_minus_d100'])} at 4B and {p1(hc['pad_minus_d100'][0])} {iv(hc['pad_minus_d100'])} for HyperCLOVA X",
+        f"cost {p1(big['d0_minus']['pad'][0])} points {iv(big['d0_minus']['pad'])} at 4B and {p1(small['d0_minus']['pad'][0])} {iv(small['d0_minus']['pad'])} at 0.6B",
+    ]
+
+
 expected = [
     f"Across {len(new)} tokenizers released since 2024, Korean takes {min(map(ko, new)):.2f} to {max(map(ko, new)):.2f} times",
     f"in the {len(plain)} distinct tokenizers that do not recompose it, it takes {min(plain):.1f} to {max(plain):.1f} times",
@@ -48,6 +75,7 @@ expected = [
     f"from {share(W[Q], 'ko_raw')} to {share(W[Q], 'ko_raw_nfd')} for Qwen3, from {share(S['accuracy'][L], 'ko')} to {share(S['accuracy'][L], 'ko_nfd')} for Llama 3.2 and "
     f"from {share(S['accuracy'][G], 'ko')} to {share(S['accuracy'][G], 'ko_nfd')} for Gemma 3",
     f"{nfd_time(L)} in Llama 3.2 and {nfd_time(G)} in Gemma 3", f"fixed cost of {min(fixed):.2f} to {max(fixed):.2f} seconds",
+    *reading(),
 ]
 wrong = [e for e in expected if e not in tex]
 assert not wrong, "\n".join(wrong)

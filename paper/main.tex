@@ -18,7 +18,8 @@
 The same content takes a different number of tokens in different languages, and the same Korean text takes a different number of tokens depending on how it is stored.
 We measure both effects. Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the tokens of English.
 Decomposed Hangul (Unicode NFD), which looks identical on screen, is a larger problem: in the 16 distinct tokenizers that do not recompose it, it takes 2.5 to 11.3 times the tokens of composed Korean,
-and it lowers the accuracy of choosing the right answer letter to about chance in the three small models we score on it.
+and a fully decomposed passage helps a model answer questions no more than leaving the passage out.
+This holds when answers are written in words as well as chosen by letter, and for Qwen3 at 0.6, 1.7 and 4 billion parameters. Padding a composed passage to the same length does much less harm at 4 billion.
 Two models whose original tokenizer recomposes such text lose that protection when plain text is sent to one version of llama.cpp: for Qwen3 0.6B the prompt grows 3.1 times and accuracy falls from 48.3\% to 26.0\%.
 Converting text to NFC first restores the original input for all 300 prompts in all four models.
 On a laptop, the time to read a short Korean passage grew less than its token count in the median round of every model.
@@ -50,7 +51,7 @@ In the \emph{plain text} condition the server tokenizes the text itself. Interva
 \paragraph{Time.} We time 48 passages (about 100 English tokens each) in 12 rounds, with the order of conditions shuffled in each round, together with the processor's own energy counter.
 
 \paragraph{Order of decisions.} Questions, hypotheses, main metrics and the tokenizer list were written down before any result was computed.
-Moving to 8-bit files on the integrated graphics was an amendment made before results. The plain-text condition and the alternative prompt formats were added after the first accuracy results, and the fixed-cost estimate after the timing run.
+Moving to 8-bit files on the integrated graphics was an amendment made before results. The plain-text condition and the alternative prompt formats were added after the first accuracy results, and the fixed-cost estimate after the timing run. The experiments of Section~\ref{sec:reading} were prompted by earlier results; their settings and decision rules were committed before their own scores.
 
 \section{Results}
 \subsection{Tokens}
@@ -93,18 +94,39 @@ Gemma 3 1B & original token ids & $\times$3.3 & 45.0\% & 24.7\% & 20.3 [14.0, 26
 \end{tabular}
 \end{table}
 
-Decomposition lowers letter-choice accuracy to about chance in every model scored on it (Table~\ref{tab:nfd}, Figure~\ref{fig:accuracy}a). Gemma shows the same drop when asked through its chat template (21.7 points [14.7, 29.0]).
+When the whole prompt is decomposed, letter-choice accuracy falls to between 24.7\% and 27.0\% for the three models scored on it, where chance is 25\% (Table~\ref{tab:nfd}, Figure~\ref{fig:accuracy}a). Gemma shows the same drop when asked through its chat template (21.7 points [14.7, 29.0]).
 The models also crowd onto one letter: the share of the most common choice rises from 30\% to 69\% for Qwen3, from 42\% to 54\% for Llama 3.2 and from 37\% to 44\% for Gemma 3.
-These scores therefore show that the answer is lost, not whether the model fails to understand the passage or only to pick a letter.
+These scores alone do not show whether the model fails to understand the passage or only to pick a letter. Section~\ref{sec:reading} separates the two.
 
 \paragraph{Protection can be lost in serving.} The original tokenizers of Qwen3 and HyperCLOVA X convert text to NFC, so with them the two forms give identical input. In the llama.cpp build we used, this step is not applied to these models.
-None of the 300 decomposed prompts gave the original ids. The prompts grew from 71,077 to 223,031 tokens for Qwen3 and from 53,422 to 472,347 for HyperCLOVA X. We scored this condition for Qwen3 only.
+None of the 300 decomposed prompts gave the original ids. The prompts grew from 71,077 to 223,031 tokens for Qwen3 and from 53,422 to 472,347 for HyperCLOVA X. In this format we scored the condition for Qwen3 only.
 The gap is known to the project's developers, and a pull request that extends normalization to more tokenizer types was open when we checked on 30 December 2026.\footnote{\url{https://github.com/ggml-org/llama.cpp/pull/30708}}
 Normalizing the text to NFC before sending it restored the original ids for all 300 prompts in each of the four models.
 
 \paragraph{Prompt format matters as much.} With the planned format, an English scaffold and a choice of letter, HyperCLOVA X scored 24.0\% in Korean while choosing ``A'' for 97\% of questions.
 With a Korean scaffold it scored 51.0\%, and 46.3\% when it had to write out one of the options (Figure~\ref{fig:accuracy}b). Its first score therefore measures letter choice, not reading.
 Llama 3.2 fell to 24.3\% in the chat format, choosing one letter 89\% of the time. These results should not be used to rank models; only comparisons within one format are meaningful.
+
+\subsection{Is the passage still read?}\label{sec:reading}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figs/reading.pdf}
+\caption{Accuracy on the 300 Korean questions when only the passage changes, with 95\% intervals. The dotted line is chance. (a) A share of the passage's words is decomposed; answers are written in words. (b) Qwen3 at three sizes, answers by letter.}
+\label{fig:reading}
+\end{figure}
+
+We next kept the question and options composed, changed only the passage, and sent everything as plain text. The relevant floor is not chance but the score without the passage, because models answer 26\% to 43\% of the questions without it.
+
+\paragraph{Answers in words.} HyperCLOVA X scored 46.3\% with a composed passage, 32.3\% with a decomposed one and 33.7\% with none (Figure~\ref{fig:reading}a). Composed minus decomposed is 14.0 points [7.7, 20.0], and decomposed minus none is $-1.3$ [$-6.3$, 4.0].
+Gemma 3 gave 47.7\%, 27.3\% and 33.3\%, a drop of 20.3 points [13.0, 27.3]. By the rule fixed in advance, comprehension is lost, not just letter choice.
+
+\paragraph{Partial decomposition.} With 25\% of the words decomposed the drop was 4.3 points [$-0.3$, 9.0] for HyperCLOVA X and 6.3 [0.7, 11.7] for Gemma 3. With 5\% we found no clear drop; the intervals allow one of up to 3.7 and 5.3 points.
+
+\paragraph{Model size.} Qwen3 at 4-bit precision lost about the whole benefit of the passage at each size (Figure~\ref{fig:reading}b). The share lost, (composed $-$ decomposed) / (composed $-$ none), was 1.06 [0.75, 1.54] at 0.6B and 1.04 [0.91, 1.18] at 4B.
+In points the drop grew from 19.0 to 38.7, a change of 19.7 [11.3, 27.7], because a larger model gains more from the passage and so has more to lose.
+
+\paragraph{Length.} Decomposed prompts are also longer. We padded the composed passage with unrelated Korean to the same number of tokens. Padded passages scored higher than decomposed ones in every model tested, by 32.7 points [26.0, 39.3] at 4B and 11.3 [5.0, 17.7] for HyperCLOVA X.
+Padding itself cost 6.0 points [2.0, 10.0] at 4B and 9.7 [5.3, 14.0] at 0.6B. This control mixes length with distracting text, so it does not isolate either.
 
 \subsection{Time and energy}
 \begin{figure}[t]
@@ -122,11 +144,11 @@ A line fitted to all rounds suggests a fixed cost of 0.05 to 0.22 seconds per re
 We could not measure the energy of inference itself. The processor drew about 20\,W while idle, because other programs were running, and about 21\,W while reading. Total energy ratios therefore repeat the time ratios.
 
 \section{Limitations}
-Accuracy and time come from four models of 0.5 to 1 billion parameters; larger models may cope better with decomposed text. All text was fully decomposed, so we do not know the harm when only a file name or a few words are.
+Time comes from four models of 0.5 to 1 billion parameters and accuracy from models of up to 4 billion. The comparison of sizes covers one model family at 4-bit precision, and much larger commercial models were not tested. In partly decomposed passages the words were chosen at random, unlike real text in which, say, only file names are decomposed.
 The serving result concerns one version of one server. All test sets were translated from English, which may lengthen the Korean side. The multiplier for a Hugging Face tokenizer may differ from that of the library a model was trained with.
 
 \section{Conclusion}
-For Korean, how text is stored can matter more than which tokenizer reads it. Decomposed Hangul multiplies tokens and brought multiple-choice accuracy to about chance in the small models we tested, and a normalizer in the original tokenizer is no guarantee that the server applies it.
+For Korean, how text is stored can matter more than which tokenizer reads it. Decomposed Hangul multiplies tokens and left the models we tested, up to 4 billion parameters, no better off than without the passage, and a normalizer in the original tokenizer is no guarantee that the server applies it.
 Applications that accept Korean text should normalize it to NFC before the model sees it.
 
 \section*{Availability}
