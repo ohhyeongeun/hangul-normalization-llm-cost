@@ -78,3 +78,6 @@ A larger model that reads better has more to lose, so a drop in points can grow 
 - **Reading.** *Content is lost* if the primary interval is above 0 and right minus wrong, decomposed, includes 0; *partly lost* if both are above 0. The largest effect still allowed and the share of content kept are reported either way. If right minus wrong, composed, is not above 0, the test says nothing.
 - **Length.** If side minus right decomposed is above 0, length alone does not explain the drop. If composed minus side is above 0 as well, a long or strange prompt does part of the harm.
 - **Last step.** This is the final experiment of this study before its release, whatever it shows.
+
+## Interruption of Addition 7 (30 December 2026)
+The computer restarted at 09:16 KST, during the second model (198 of 300 questions, only running averages kept). HyperCLOVA X had finished and its saved answers are reused unchanged from `resume/swap.json`. Qwen3 4B is scored again from its first question, with the same code, questions and rules.
