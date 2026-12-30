@@ -32,6 +32,14 @@ fixed = [v["fixed_ms_per_request"][0] / 1000 for v in F.values()]
 nfd_time = lambda m: "{:.2f} times [{:.2f}, {:.2f}]".format(*C[m]["conditions"]["ko_nfd"]["read_time_ratio"])
 
 
+def rank_correlation():
+    t = [t for t in T.values() if "same_as" in t and not t["nfd_same"]]
+    rank = lambda v: [sorted(v).index(x) for x in v]
+    a, b = rank([ko(x) for x in t]), rank([x["nfd_mult"]["kor_Hang"][0] for x in t])
+    n, m = len(t), (len(t) - 1) / 2
+    return sum((x - m) * (y - m) for x, y in zip(a, b)) / (n * (n * n - 1) / 12)
+
+
 def reading():
     p1 = lambda x: f"{100 * x:.1f}" if round(100 * x, 1) >= 0 else f"$-{-100 * x:.1f}$"
     iv = lambda v: f"[{p1(v[1])}, {p1(v[2])}]"
@@ -39,6 +47,8 @@ def reading():
     small, big, hc = size["Qwen3 0.6B Q4"], size["Qwen3 4B Q4"], size[H]
     a = lambda m, c: p1(DO[m]["accuracy"]["words_" + c][0]) + r"\%"
     drop = lambda m, c: DO[m]["drop_from_d0"]["words_" + c]
+    est = lambda v: f"{p1(v[0])} {iv(v)}"
+    two = lambda c: " and ".join(est(DO[m]["drop_from_d0"][c]) for m in (H, G))
     share = lambda m: "{:.2f} [{:.2f}, {:.2f}]".format(*SI["trend"]["share_of_passage_benefit_lost"][m])
     change = SI["trend"]["change_in_drop"]
     floor = [s["accuracy"]["none"][0] for s in size.values()] + [s["accuracy"][f + "_none"][0] for s in DO.values() for f in ("letter", "words")]
@@ -48,6 +58,7 @@ def reading():
         for form, name in (("nfc", "composed"), ("nfd", "decomposed")):
             rows.append(f"& {name} & {p1(s['accuracy']['right_' + form][0])}\\% & {p1(s['accuracy']['wrong_' + form][0])}\\% & {p1(s['right_minus_wrong'][form][0])} {iv(s['right_minus_wrong'][form])}")
     rest = [SW[H]["right_minus_wrong"], big_swap["right_minus_wrong"]]
+    assert all(DO[m]["d100_minus_none"]["words"][0] < 0 for m in DO) and abs(rank_correlation() + .54) < .005
     assert all(s["pad_minus_d100"][1] > 0 for s in size.values())
     unseen = [100 * sum((r == t) - (w == t) for r, w, t in list(zip(P4["right_nfd"], P4["wrong_nfd"], P4["truth"]))[198:]) / 102]
     changed = sum(x != y for m in SW for a, b in (("right_nfc", "d0"), ("right_nfd", "d100")) for x, y in zip(PICK[m][a], SI["picks"][m][b]))
@@ -63,7 +74,10 @@ def reading():
         f"is {p1(drop(H, 'd100')[0])} points {iv(drop(H, 'd100'))}, and decomposed minus none is {p1(DO[H]['d100_minus_none']['words'][0])} {iv(DO[H]['d100_minus_none']['words'])}",
         f"Gemma 3 gave {a(G, 'd0')}, {a(G, 'd100')} and {a(G, 'none')}, a drop of {p1(drop(G, 'd100')[0])} points {iv(drop(G, 'd100'))}",
         f"the drop was {p1(drop(H, 'd25')[0])} points {iv(drop(H, 'd25'))} for HyperCLOVA X and {p1(drop(G, 'd25')[0])} {iv(drop(G, 'd25'))} for Gemma 3",
-        f"up to {p1(drop(H, 'd5')[2])} and {p1(drop(G, 'd5')[2])} points", f"was {share('Qwen3 0.6B Q4')} at 0.6B and {share('Qwen3 4B Q4')} at 4B",
+        f"up to {p1(drop(H, 'd5')[2])} and {p1(drop(G, 'd5')[2])} points",
+        f"at 25\\% was {two('letter_d25')}, and at 5\\% it was {two('letter_d5')}",
+        f"Decomposed minus none is {p1(DO[G]['d100_minus_none']['words'][0])} {iv(DO[G]['d100_minus_none']['words'])} for Gemma 3",
+        f"scored only {alt(Q, 'ko_text')} in words", f"at 1.7B, {est(size['Qwen3 1.7B Q4']['d0_minus']['pad'])}, or in HyperCLOVA X, {est(hc['d0_minus']['pad'])}", f"was {share('Qwen3 0.6B Q4')} at 0.6B and {share('Qwen3 4B Q4')} at 4B",
         f"grew from {p1(small['d0_minus']['d100'][0])} to {p1(big['d0_minus']['d100'][0])}, a change of {p1(change[0])} {iv(change)}",
         f"by {p1(big['pad_minus_d100'][0])} points {iv(big['pad_minus_d100'])} at 4B and {p1(hc['pad_minus_d100'][0])} {iv(hc['pad_minus_d100'])} for HyperCLOVA X",
         f"cost {p1(big['d0_minus']['pad'][0])} points {iv(big['d0_minus']['pad'])} at 4B and {p1(small['d0_minus']['pad'][0])} {iv(small['d0_minus']['pad'])} at 0.6B",
@@ -72,7 +86,7 @@ def reading():
 
 expected = [
     f"Across {len(new)} tokenizers released since 2024, Korean takes {min(map(ko, new)):.2f} to {max(map(ko, new)):.2f} times",
-    f"in the {len(plain)} distinct tokenizers that do not recompose it, it takes {min(plain):.1f} to {max(plain):.1f} times",
+    f"among all {len(T)} tokenizers, including older ones, the {len(plain)} distinct ones that do not recompose it need {min(plain):.1f} to {max(plain):.1f} times",
     f"count tokens for {len(T)} tokenizers, {len(by('korea'))} of them from Korean developers", f"which leaves {S['summary']['n_unique']}",
     f"{median(by('global')):.2f} for the {len(by('global'))} from other developers and {median(by('korea')):.2f} for the {len(by('korea'))} from Korean",
     f"it is {median({round(x, 9) for x in by('korea')}):.2f} over distinct tokenizers", f"is {S['summary']['median_lcr_ko']['since_2024']:.2f}.",
