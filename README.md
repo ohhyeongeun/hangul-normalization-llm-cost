@@ -2,7 +2,7 @@
 
 > **Abstract.** We measure what the same content costs in Korean and in English across 27 tokenizers and in models of 0.5 to 4 billion parameters. Among tokenizers released since
 > 2024, Korean takes 0.89 to 1.92 times the English tokens. Decomposed Hangul (Unicode NFD) is the larger problem: across all 27, tokenizers without a normaliser need 2.5 to 11.3
-> times the tokens of normal Korean, and a fully decomposed passage helps a model no more than no passage at all. We see no sign that larger models, up to 4B parameters, resist, and prompt length alone does not explain it. Two models whose original tokenizer repairs such text lose
+> times the tokens of normal Korean, and a fully decomposed passage helps a model no more than no passage at all. Larger Qwen3 models, up to 4B parameters, show no sign of resisting, and prompt length alone does not explain it. Two models whose original tokenizer repairs such text lose
 > that protection when plain text is sent to llama.cpp, build b13793. Converting text to NFC first avoids the problem. Reading time grows less than token count on short passages.
 
 영문 논문 초안: [paper/main.pdf](paper/main.pdf). AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
@@ -10,7 +10,7 @@
 ## 결론
 
 1. **풀린 자모(NFD)는 비용뿐 아니라 답도 망가뜨립니다.** `한글`이 `ㅎㅏㄴㄱㅡㄹ`처럼 자모로 쪼개져 저장된 글입니다. 화면에서는 똑같아 보입니다. 이를 합쳐 주지 않는 토크나이저에서는 토큰이 2.5~11.3배로 늘고,
-   지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것보다 나을 것이 없는 수준**으로 떨어졌습니다(HyperCLOVA X, Gemma 3, Qwen3에서 시험). Qwen3를 0.6B에서 4B까지 키워도 견디는 기미가 없었습니다.
+   지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것보다 나을 것이 없는 수준**으로 떨어졌습니다(HyperCLOVA X, Gemma 3, Qwen3에서 시험). Qwen3를 0.6B에서 4B까지 키워도 견디는 기미가 없었습니다. 다만 Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 글을 학습한 적이 거의 없을 수 있습니다(추론). 다른 계열의 큰 모델에도 해당하는지는 아직 모릅니다.
 2. **원래 토크나이저의 보호가 실제 서버에서는 빠질 수 있습니다.** Qwen3와 HyperCLOVA X의 원래 토크나이저는 자모를 다시 합칩니다. 그러나 같은 글을 llama.cpp(b13793)에 그대로 보내면 이 단계가 빠져
    토큰이 각각 3.1배, 8.8배가 되고, Qwen3의 정답률은 48.3%에서 26.0%로 떨어졌습니다.
 3. **해결은 간단합니다.** 모델에 보내기 전에 NFC로 합치면 됩니다. 시험한 네 모델의 300문제 모두에서 입력이 원래대로 돌아왔습니다.
