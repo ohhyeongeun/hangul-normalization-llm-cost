@@ -22,12 +22,7 @@ from config import N_QUESTIONS
 def main():
     os.makedirs("out", exist_ok=True)
     prog, R, picks = orx.progress(), {}, {}
-    if os.path.exists("resume/swap.json"):  # models that finished before the computer restarted
-        done = json.load(open("resume/swap.json"))
-        R, picks = done["summary"], done["picks"]
     for label in swap.MODELS:
-        if label in R:
-            continue
         with prog.phase("score " + label, total=N_QUESTIONS * len(swap.CONDITIONS), unit="prompts") as p:
             try:
                 R[label], picks[label] = swap.evaluate(label, p)

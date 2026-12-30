@@ -80,4 +80,4 @@ A larger model that reads better has more to lose, so a drop in points can grow 
 - **Last step.** This is the final experiment of this study before its release, whatever it shows.
 
 ## Interruption of Addition 7 (30 December 2026)
-The computer restarted at 09:16 KST, during the second model (198 of 300 questions, only running averages kept). HyperCLOVA X had finished and its saved answers are reused unchanged from `resume/swap.json`. Qwen3 4B is scored again from its first question, with the same code, questions and rules.
+The computer restarted at 09:16 KST, during the second model (198 of 300 questions, only running averages kept). HyperCLOVA X had finished and its saved answers are reused unchanged (`resume/swap.json` in this repository's history; now part of `results/swap.json`). Qwen3 4B is scored again from its first question, with the same code, questions and rules.

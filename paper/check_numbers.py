@@ -6,7 +6,9 @@ from statistics import median
 HERE = pathlib.Path(__file__).resolve().parent
 read = lambda n: json.loads((HERE.parent / "results" / n).read_text(encoding="utf8"))
 tex = " ".join((HERE / "main.tex").read_text(encoding="utf8").split())
-DO, SI = read("dose.json")["summary"], read("size.json")
+DO, SI, SW = read("dose.json")["summary"], read("size.json"), read("swap.json")["summary"]
+PICK = read("swap.json")["picks"]
+P4 = PICK["Qwen3 4B Q4"]
 S, W, C, F = read("survey.json"), read("wording.json")["summary"], read("cost.json")["summary"], read("cost_fit.json")
 Q, L, G, H = S["accuracy"]
 T = {t["label"]: t for t in S["tokenizers"]}
@@ -41,8 +43,21 @@ def reading():
     change = SI["trend"]["change_in_drop"]
     floor = [s["accuracy"]["none"][0] for s in size.values()] + [s["accuracy"][f + "_none"][0] for s in DO.values() for f in ("letter", "words")]
     whole = [W[Q]["accuracy"]["ko_raw_nfd"][0], *(S["accuracy"][m]["accuracy"]["ko_nfd"][0] for m in (L, G))]
+    rows, big_swap = [], SW["Qwen3 4B Q4"]
+    for s in SW.values():
+        for form, name in (("nfc", "composed"), ("nfd", "decomposed")):
+            rows.append(f"& {name} & {p1(s['accuracy']['right_' + form][0])}\\% & {p1(s['accuracy']['wrong_' + form][0])}\\% & {p1(s['right_minus_wrong'][form][0])} {iv(s['right_minus_wrong'][form])}")
+    rest = [SW[H]["right_minus_wrong"], big_swap["right_minus_wrong"]]
     assert all(s["pad_minus_d100"][1] > 0 for s in size.values())
+    unseen = [100 * sum((r == t) - (w == t) for r, w, t in list(zip(P4["right_nfd"], P4["wrong_nfd"], P4["truth"]))[198:]) / 102]
+    changed = sum(x != y for m in SW for a, b in (("right_nfc", "d0"), ("right_nfd", "d100")) for x, y in zip(PICK[m][a], SI["picks"][m][b]))
     return [
+        *rows, f"({changed} of the 1,200 repeated answers changed)", f"for decomposed text is {unseen[0]:.1f} points",
+        f"is {p1(rest[0]['nfd'][0])} points {iv(rest[0]['nfd'])} in HyperCLOVA X and {p1(rest[1]['nfd'][0])} {iv(rest[1]['nfd'])} in Qwen3 4B, against {p1(rest[0]['nfc'][0])} and {p1(rest[1]['nfc'][0])} points",
+        f"is {p1(SW[H]['content_lost'][0])} points {iv(SW[H]['content_lost'])} for HyperCLOVA X, the primary comparison, and {p1(big_swap['content_lost'][0])} {iv(big_swap['content_lost'])} for Qwen3 4B",
+        f"at most {p1(rest[0]['nfd'][2])} and {p1(rest[1]['nfd'][2])} points",
+        f"cost {p1(SW[H]['right_nfc_minus_side'][0])} points {iv(SW[H]['right_nfc_minus_side'])} in HyperCLOVA X and {p1(big_swap['right_nfc_minus_side'][0])} {iv(big_swap['right_nfc_minus_side'])} in Qwen3 4B",
+        f"scored {p1(SW[H]['accuracy']['wrong_nfc'][0])}\\% with a wrong passage and {p1(hc['accuracy']['none'][0])}\\% with none",
         f"falls to between {p1(min(whole))}\\% and {p1(max(whole))}\\%", f"answer {100 * min(floor):.0f}\\% to {100 * max(floor):.0f}\\% of the questions without",
         f"HyperCLOVA X scored {a(H, 'd0')} with a composed passage, {a(H, 'd100')} with a decomposed one and {a(H, 'none')} with none",
         f"is {p1(drop(H, 'd100')[0])} points {iv(drop(H, 'd100'))}, and decomposed minus none is {p1(DO[H]['d100_minus_none']['words'][0])} {iv(DO[H]['d100_minus_none']['words'])}",

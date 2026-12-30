@@ -19,7 +19,7 @@ The same content takes a different number of tokens in different languages, and 
 We measure both effects. Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the tokens of English.
 Decomposed Hangul (Unicode NFD), which looks identical on screen, is a larger problem: in the 16 distinct tokenizers that do not recompose it, it takes 2.5 to 11.3 times the tokens of composed Korean,
 and a fully decomposed passage helps a model answer questions no more than leaving the passage out.
-This holds when answers are written in words as well as chosen by letter, and for Qwen3 at 0.6, 1.7 and 4 billion parameters when the server skips normalization. Padding a composed passage to the same length does much less harm at 4 billion.
+This holds when answers are written in words as well as chosen by letter, and for Qwen3 at 0.6, 1.7 and 4 billion parameters when the server skips normalization. With a decomposed passage, the right one scores no higher than another question's: the difference is 0.7 points [$-3.0$, 4.3] in HyperCLOVA X and $-0.3$ [$-4.7$, 3.7] in Qwen3 4B, against 17.7 and 40.0 points for composed text.
 Two models whose original tokenizer recomposes such text lose that protection when plain text is sent to one version of llama.cpp: for Qwen3 0.6B the prompt grows 3.1 times and accuracy falls from 48.3\% to 26.0\%.
 Converting text to NFC first restores the original input for all 300 prompts in all four models.
 On a laptop, the time to read a short Korean passage grew less than its token count in the median round of every model.
@@ -127,6 +127,31 @@ In points the drop grew from 19.0 to 38.7, a change of 19.7 [11.3, 27.7], becaus
 
 \paragraph{Length.} Decomposed prompts are also longer. We padded the composed passage with unrelated Korean to the same number of tokens. Padded passages scored higher than decomposed ones in every model tested, by 32.7 points [26.0, 39.3] at 4B and 11.3 [5.0, 17.7] for HyperCLOVA X.
 Padding itself cost 6.0 points [2.0, 10.0] at 4B and 9.7 [5.3, 14.0] at 0.6B. This control mixes length with distracting text, so it does not isolate either, but it shows that they account for part of the harm, a larger part in the smallest model.
+
+\begin{table}[t]
+\centering
+\caption{Accuracy with the question's own passage and with another question's passage of similar length. Differences are paired, in percentage points, with 95\% intervals.}
+\label{tab:swap}
+\begin{tabular}{llrrl}
+\toprule
+Model & Passage stored as & Right & Wrong & Right $-$ wrong \\
+\midrule
+HyperCLOVA X 0.5B, words & composed & 46.3\% & 28.7\% & 17.7 [12.0, 23.3] \\
+ & decomposed & 32.3\% & 31.7\% & 0.7 [$-3.0$, 4.3] \\
+Qwen3 4B, letter & composed & 80.3\% & 40.3\% & 40.0 [34.0, 46.3] \\
+ & decomposed & 41.7\% & 42.0\% & $-0.3$ [$-4.7$, 3.7] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Right or wrong passage.} If any content survived decomposition, the right passage should beat a wrong one. We swapped in the passage of another question with the closest decomposed length (Table~\ref{tab:swap}).
+Composed text shows a large difference and decomposed text no measurable one: the gap between the two is 17.0 points [10.3, 23.3] for HyperCLOVA X, the primary comparison, and 40.3 [33.3, 47.3] for Qwen3 4B. The intervals leave room for at most 4.3 and 3.7 points of remaining benefit.
+Part of the composed difference comes from wrong passages misleading the model: HyperCLOVA X scored 28.7\% with a wrong passage and 33.7\% with none.
+
+The same experiment gives a cleaner test of length. Decomposed text of unrelated passages, placed before the composed passage in a field labelled as unrelated and matched to the length of the decomposed prompt, cost $-0.7$ points [$-4.0$, 2.7] in HyperCLOVA X and 1.3 [$-0.7$, 3.7] in Qwen3 4B.
+In these models a long prompt full of jamo does not by itself explain the drop.
+
+The conditions with the right passage repeat inputs already scored in the previous experiment and are not new evidence (3 of the 1,200 repeated answers changed). A computer restart interrupted the Qwen3 run after 198 questions, for which running averages had been seen; it was scored again from the start with nothing changed. On the 102 questions not seen before, right minus wrong for decomposed text is 4.9 points [$-2.0$, 12.7], consistent with none but too few to exclude a moderate remainder.
 
 \subsection{Time and energy}
 \begin{figure}[t]
