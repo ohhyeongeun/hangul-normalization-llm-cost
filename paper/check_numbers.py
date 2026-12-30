@@ -63,7 +63,8 @@ def reading():
     unseen = [100 * sum((r == t) - (w == t) for r, w, t in list(zip(P4["right_nfd"], P4["wrong_nfd"], P4["truth"]))[198:]) / 102]
     changed = sum(x != y for m in SW for a, b in (("right_nfc", "d0"), ("right_nfd", "d100")) for x, y in zip(PICK[m][a], SI["picks"][m][b]))
     return [
-        *rows, f"({changed} of the 1,200 repeated answers changed)", f"for decomposed text is {unseen[0]:.1f} points",
+        *rows, "in {} (HyperCLOVA X) and {} (Qwen3 4B) of 300 questions".format(*(sum(x != y for x, y in zip(PICK[m]["right_nfd"], PICK[m]["wrong_nfd"])) for m in SW)),
+        f"({changed} of the 1,200 repeated answers changed)", f"for decomposed text is {unseen[0]:.1f} points",
         f"is {p1(rest[0]['nfd'][0])} points {iv(rest[0]['nfd'])} in HyperCLOVA X and {p1(rest[1]['nfd'][0])} {iv(rest[1]['nfd'])} in Qwen3 4B, against {p1(rest[0]['nfc'][0])} and {p1(rest[1]['nfc'][0])} points",
         f"is {p1(SW[H]['content_lost'][0])} points {iv(SW[H]['content_lost'])} for HyperCLOVA X, the primary comparison, and {p1(big_swap['content_lost'][0])} {iv(big_swap['content_lost'])} for Qwen3 4B",
         f"at most {p1(rest[0]['nfd'][2])} and {p1(rest[1]['nfd'][2])} points",
