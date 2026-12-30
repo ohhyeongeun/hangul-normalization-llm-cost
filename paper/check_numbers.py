@@ -1,6 +1,7 @@
 """Recompute the paper's numbers from results/ and fail if the text says something else."""
 import json
 import pathlib
+from math import comb
 from statistics import median
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -8,6 +9,7 @@ read = lambda n: json.loads((HERE.parent / "results" / n).read_text(encoding="ut
 tex = " ".join((HERE / "main.tex").read_text(encoding="utf8").split())
 DO, SI, SW = read("dose.json")["summary"], read("size.json"), read("swap.json")["summary"]
 PICK = read("swap.json")["picks"]
+UN = read("unshielded.json")
 P4 = PICK["Qwen3 4B Q4"]
 S, W, C, F = read("survey.json"), read("wording.json")["summary"], read("cost.json")["summary"], read("cost_fit.json")
 Q, L, G, H = S["accuracy"]
@@ -38,6 +40,28 @@ def rank_correlation():
     a, b = rank([ko(x) for x in t]), rank([x["nfd_mult"]["kor_Hang"][0] for x in t])
     n, m = len(t), (len(t) - 1) / 2
     return sum((x - m) * (y - m) for x, y in zip(a, b)) / (n * (n * n - 1) / 12)
+
+
+def paired(p, form):
+    """Questions won and lost by giving the right passage, and the exact McNemar p value."""
+    d = [(r == t) - (w == t) for r, w, t in zip(p["right_" + form], p["wrong_" + form], p["truth"])]
+    won, lost = d.count(1), d.count(-1)
+    return won, lost, min(1, 2 * sum(comb(won + lost, k) for k in range(min(won, lost) + 1)) / 2 ** (won + lost))
+
+
+def unshielded():
+    p1 = lambda x: f"{100 * x:.1f}" if round(100 * x, 1) >= 0 else f"$-{-100 * x:.1f}$"
+    est = lambda v: f"{p1(v[0])} [{p1(v[1])}, {p1(v[2])}]"
+    out = [f"& {name} & {p1(s['accuracy']['right_' + f][0])}\\% & {p1(s['accuracy']['wrong_' + f][0])}\\% & {est(s['right_minus_wrong'][f])}"
+           for s in UN["summary"].values() for f, name in (("nfc", "composed"), ("nfd", "decomposed"))]
+    big, small = (UN["summary"][f"Gemma 3 {n}B Q4"] for n in (4, 1))
+    won, lost, p = paired(UN["picks"]["Gemma 3 4B Q4"], "nfd")
+    c, d = big["right_minus_wrong"]["nfc"], big["right_minus_wrong"]["nfd"]
+    assert big["verdict"] == "some content is read"
+    return out + [f"was {p1(c[0])} points [{p1(c[1])}, {p1(c[2])}] composed and {est(d)} decomposed", f"gained {won} questions and lost {lost}", f"$p={p:.3f}$",
+                  f"{p1(big['content_lost'][0])} points [{p1(big['content_lost'][1])}, {p1(big['content_lost'][2])}] of the benefit",
+                  f"is read: {p1(d[0])} points [{p1(d[1])}, {p1(d[2])}], against {p1(c[0])} composed", f"{big['n']} questions from {big['passages']} passages",
+                  f"With 1B the same differences were {est(small['right_minus_wrong']['nfc'])} and {est(small['right_minus_wrong']['nfd'])}"]
 
 
 def reading():
@@ -105,7 +129,7 @@ expected = [
     f"from {share(W[Q], 'ko_raw')} to {share(W[Q], 'ko_raw_nfd')} for Qwen3, from {share(S['accuracy'][L], 'ko')} to {share(S['accuracy'][L], 'ko_nfd')} for Llama 3.2 and "
     f"from {share(S['accuracy'][G], 'ko')} to {share(S['accuracy'][G], 'ko_nfd')} for Gemma 3",
     f"{nfd_time(L)} in Llama 3.2 and {nfd_time(G)} in Gemma 3", f"fixed cost of {min(fixed):.2f} to {max(fixed):.2f} seconds",
-    *reading(),
+    *reading(), *unshielded(),
 ]
 wrong = [e for e in expected if e not in tex]
 assert not wrong, "\n".join(wrong)

@@ -2,15 +2,15 @@
 
 > **Abstract.** We measure what the same content costs in Korean and in English across 27 tokenizers and in models of 0.5 to 4 billion parameters. Among tokenizers released since
 > 2024, Korean takes 0.89 to 1.92 times the English tokens. Decomposed Hangul (Unicode NFD) is the larger problem: across all 27, tokenizers without a normaliser need 2.5 to 11.3
-> times the tokens of normal Korean, and a fully decomposed passage helped models of 0.5 to 1B parameters, and Qwen3 up to 4B, no more than no passage at all. Gemma 3 at 4B, whose own tokenizer never repairs such text, still read a little of it: the right passage beat a wrong one by 6.7 points [0.7, 12.5], against 35.0 for composed text. Prompt length alone does not explain the loss. Two models whose original tokenizer repairs such text lose
+> times the tokens of normal Korean, and a fully decomposed passage helped models of 0.5 to 1B parameters, and Qwen3 up to 4B, no more than no passage at all. Gemma 3 at 4B, whose own tokenizer never repairs such text, gave weak evidence on new questions that a little is read: the right passage beat a wrong one by 6.7 points [0.7, 12.5], against 35.0 for composed text. Prompt length alone does not explain the loss. Two models whose original tokenizer repairs such text lose
 > that protection when plain text is sent to llama.cpp, build b13793. Converting text to NFC first avoids the problem. Reading time grows less than token count on short passages.
 
-영문 논문 초안: [paper/main.pdf](paper/main.pdf)(아래 Gemma 3 4B 결과는 아직 반영하지 않았습니다). AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
+영문 논문 초안: [paper/main.pdf](paper/main.pdf). AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
 
 ## 결론
 
 1. **풀린 자모(NFD)는 비용뿐 아니라 답도 망가뜨립니다.** `한글`이 `ㅎㅏㄴㄱㅡㄹ`처럼 자모로 쪼개져 저장된 글입니다. 화면에서는 똑같아 보입니다. 이를 합쳐 주지 않는 토크나이저에서는 토큰이 2.5~11.3배로 늘고,
-   지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것보다 나을 것이 없는 수준**으로 떨어졌습니다(HyperCLOVA X, Gemma 3, Qwen3에서 시험). Qwen3는 0.6B에서 4B까지 키워도 견디는 기미가 없었습니다. 그러나 **모든 모델이 전혀 읽지 못하는 것은 아닙니다.** 원래 토크나이저가 자모를 합쳐 주지 않는 Gemma 3 4B는 새 문제에서 내용의 일부를 읽었습니다. 맞는 지문의 이점이 일반 글에서는 35.0%p, 풀린 글에서는 6.7%p(0.7 ~ 12.5)였습니다. 대부분을 잃는다는 점은 같습니다.
+   지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것보다 나을 것이 없는 수준**으로 떨어졌습니다(HyperCLOVA X, Gemma 3, Qwen3에서 시험). Qwen3는 0.6B에서 4B까지 키워도 견디는 기미가 없었습니다. 다만 원래 토크나이저가 자모를 합쳐 주지 않는 Gemma 3 4B에서는, 새 문제에서 **내용을 조금은 읽는다는 약한 증거**가 나왔습니다. 맞는 지문의 이점이 일반 글에서는 35.0%p, 풀린 글에서는 6.7%p(0.7 ~ 12.5)였습니다. 대부분을 잃는다는 점은 같습니다.
 2. **원래 토크나이저의 보호가 실제 서버에서는 빠질 수 있습니다.** Qwen3와 HyperCLOVA X의 원래 토크나이저는 자모를 다시 합칩니다. 그러나 같은 글을 llama.cpp(b13793)에 그대로 보내면 이 단계가 빠져
    토큰이 각각 3.1배, 8.8배가 되고, Qwen3의 정답률은 48.3%에서 26.0%로 떨어졌습니다.
 3. **해결은 간단합니다.** 모델에 보내기 전에 NFC로 합치면 됩니다. 시험한 네 모델의 300문제 모두에서 입력이 원래대로 돌아왔습니다.
@@ -100,18 +100,21 @@ Qwen3와 HyperCLOVA X의 결과는 **서버가 자모를 합쳐 주지 않을 �
 - 엉뚱한 일반 지문이 모델을 헷갈리게 했을 수 있습니다. HyperCLOVA X에서는 지문이 없을 때(33.7%)보다 5.0%p 낮았지만, 계획에 없던 비교이고 구간(-9.7 ~ 0.3)이 0을 포함합니다. 그렇다면 일반 지문의 '차이'에는 맞는 지문의 도움과 엉뚱한 지문의 방해가 함께 들어 있습니다.
 - 맞는 지문의 두 조건은 앞 시험과 같은 문제, 같은 입력을 다시 잰 것이라 새 증거가 아닙니다. Qwen3 4B의 앞 198문제는 컴퓨터가 다시 시작되기 전에 평균 점수를 본 적이 있습니다([PLAN.md](PLAN.md)). 처음 본 102문제만 보면 풀린 지문의 차이는 4.9%p(-2.0 ~ 12.7)로, 0과 구별되지 않지만 구간이 넓습니다.
 
-### 새 문제로 다시 시험: Gemma 3 4B
+### 새 문제로 다시 시험: Gemma 3
 
-Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 글을 학습한 적이 거의 없을 수 있습니다(추론). 그래서 합쳐 주지 않는 Gemma 3의 4B 모델을, 앞에서 쓰지 않은 지문 188개의 새 문제 300개로 시험했습니다. 글자 고르기이고, 구간은 지문 단위로 구했습니다.
+Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 글을 학습한 적이 거의 없을 수 있습니다(추론). 그래서 합쳐 주지 않는 Gemma 3의 4B(주 모델)와 1B(보조)를, 앞에서 쓰지 않은 지문 188개의 새 문제 300개로 시험했습니다. 글자 고르기이고, 구간은 지문 단위로 구했습니다.
 
-| 지문의 저장 방식 | 맞는 지문 | 엉뚱한 지문 | 차이 (95% 구간) |
-|---|---|---|---|
-| 일반 | 72.7% | 37.7% | 35.0%p (28.7 ~ 41.8) |
-| 풀린 자모 | 44.3% | 37.7% | 6.7%p (0.7 ~ 12.5) |
+| 모델 | 지문의 저장 방식 | 맞는 지문 | 엉뚱한 지문 | 차이 (95% 구간) |
+|---|---|---|---|---|
+| Gemma 3 4B | 일반 | 72.7% | 37.7% | 35.0%p (28.7 ~ 41.8) |
+| | 풀린 자모 | 44.3% | 37.7% | 6.7%p (0.7 ~ 12.5) |
+| Gemma 3 1B | 일반 | 45.7% | 31.7% | 14.0%p (8.1 ~ 20.3) |
+| | 풀린 자모 | 31.0% | 29.0% | 2.0%p (-2.7 ~ 6.6) |
 
-- 미리 정한 규칙의 판정은 **"내용 일부는 읽는다"**입니다. 이 문서의 이전 판은 크기를 4B까지 키워도 견디지 못한다고 적었는데, 이는 Qwen3에만 해당합니다.
-- 구간의 아래 끝이 0에 가까우므로 효과의 크기는 불확실합니다. 풀린 글 때문에 사라진 이점은 28.3%p(21.1 ~ 36.0)로 분명합니다.
-- 차이의 원인이 토크나이저인지, 학습 자료인지, 모델 계열인지는 이 시험으로 알 수 없습니다. 함께 계획한 Gemma 3 1B는 아직 재지 않았습니다([PLAN.md](PLAN.md)).
+- 4B에 대한 미리 정한 규칙의 판정은 **"내용 일부는 읽는다"**입니다. 이 문서의 이전 판은 크기를 4B까지 키워도 견디지 못한다고 적었는데, 이는 Qwen3에만 해당합니다.
+- **증거는 약합니다.** 풀린 지문에서 맞는 지문 덕에 맞힌 문제는 60개, 반대로 틀린 문제는 40개입니다. 결과를 본 뒤 더한 정확 검정으로는 p = 0.057입니다. 풀린 글 때문에 사라진 이점은 28.3%p(21.1 ~ 36.0)로 분명합니다.
+- 1B는 같은 규칙으로 **판정 보류**입니다. 크기 두 개로는 추세를 말할 수 없습니다.
+- Qwen3와 Gemma는 서로 다른 문제를 풀었습니다. 그래서 두 계열이 다르다고도, 다르다면 왜 그런지도 이 결과로는 말할 수 없습니다.
 
 ## 시간과 전력
 
@@ -148,8 +151,8 @@ Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 �
 
 ## 한계
 
-- 시간은 0.5~1B 크기의 모델 네 개로, 정답률은 최대 4B까지 쟀습니다. 상용 서비스에 쓰이는 훨씬 큰 모델은 시험하지 못했습니다. 크기 비교는 Qwen3 한 종류의 4비트 파일로 했고(Gemma 3 4B는 따로 한 번 시험), 크기에 따라 잃는 비율이 달라지는지는 확정하지 못했습니다.
-- Gemma 3 4B 시험을 뺀 모든 정답률 시험은 같은 300문제를 씁니다. 여러 시험의 결과가 일치하는 것은 새 문제로 다시 확인한 것과는 다릅니다.
+- 시간은 0.5~1B 크기의 모델 네 개로, 정답률은 최대 4B까지 쟀습니다. 상용 서비스에 쓰이는 훨씬 큰 모델은 시험하지 못했습니다. 크기 비교는 Qwen3 한 종류의 4비트 파일로 했고(Gemma 3 4B와 1B는 따로 한 번 시험), 크기에 따라 잃는 비율이 달라지는지는 확정하지 못했습니다.
+- 새 문제를 쓴 Gemma 3 시험을 뺀 모든 정답률 시험은 같은 300문제를 씁니다. 여러 시험의 결과가 일치하는 것은 새 문제로 다시 확인한 것과는 다릅니다.
 - FLORES, NTREX, Belebele은 영어에서 번역한 글입니다. 번역문은 원래 한국어로 쓴 글보다 길 수 있습니다.
 - 지문 이해 시험에서는 지문만 풀고 질문은 그대로 두었습니다. 풀린 글을 읽지 못한 것인지, 풀린 지문을 일반 질문과 연결하지 못한 것인지는 가리지 못합니다. 풀린 지문을 바꾸면 300문제 중 52개(HyperCLOVA X)와 72개(Qwen3 4B)에서 답이 바뀌므로, 글이 출력에 영향은 주지만 정답에 도움이 된다는 증거는 없습니다.
 - 일부만 풀린 글은 지문의 단어를 무작위로 골라 만들었습니다. 파일 이름처럼 특정 부분만 풀린 실제 글과는 다를 수 있습니다.
@@ -175,11 +178,12 @@ uv run --locked python run_wording.py # 질문 형식과 서버 토크나이저 
 uv run --locked python run_dose.py    # 지문을 푼 비율별 정답률 (약 2시간)
 uv run --locked python run_size.py    # 모델 크기와 길이 (약 2시간 30분)
 uv run --locked python run_swap.py    # 맞는 지문과 엉뚱한 지문 (약 2시간)
+uv run --locked python run_unshielded.py # 새 문제, Gemma 3 4B와 1B (약 1시간 40분)
 uv run --locked python run_cost.py    # 시간과 전력 (약 40분, Windows 전용)
 ```
 
 - 새 결과는 `out/`에 저장됩니다. `results/`는 이 문서에 쓴 값입니다.
-- 자료와 모델은 실행할 때 고정된 버전으로 내려받습니다(모델 약 3.5 GB). Windows가 아니면 `LLAMA_SERVER`에 llama-server의 경로를 지정하세요.
+- 자료와 모델은 실행할 때 고정된 버전으로 내려받습니다(모델 전체 약 11 GB). Windows가 아니면 `LLAMA_SERVER`에 llama-server의 경로를 지정하세요.
 
 ## 라이선스
 
