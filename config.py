@@ -51,6 +51,9 @@ MODELS = {
 MODELS["Qwen3 0.6B Q4"] = {"tokenizer": "Qwen/Qwen3-0.6B", "gguf": "unsloth/Qwen3-0.6B-GGUF", "file": "Qwen3-0.6B-Q4_K_M.gguf", "sha": "50968a4468ef4233ed78cd7c3de230dd1d61a56b"}
 MODELS["Qwen3 1.7B Q4"] = {"tokenizer": "Qwen/Qwen3-0.6B", "gguf": "unsloth/Qwen3-1.7B-GGUF", "file": "Qwen3-1.7B-Q4_K_M.gguf", "sha": "d7f544eead698dbd1f15126ef60b45a1e1933222"}
 MODELS["Qwen3 4B Q4"] = {"tokenizer": "Qwen/Qwen3-0.6B", "gguf": "unsloth/Qwen3-4B-GGUF", "file": "Qwen3-4B-Q4_K_M.gguf", "sha": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120"}
+# a family whose own tokenizer does not repair decomposed Hangul; both sizes share one tokenizer
+MODELS["Gemma 3 4B Q4"] = {"tokenizer": "unsloth/gemma-3-1b-it", "gguf": "unsloth/gemma-3-4b-it-GGUF", "file": "gemma-3-4b-it-Q4_K_M.gguf", "sha": "5a3566e716d80f709ed7b79817eaf7733d2a1fce"}
+MODELS["Gemma 3 1B Q4"] = {"tokenizer": "unsloth/gemma-3-1b-it", "gguf": "unsloth/gemma-3-1b-it-GGUF", "file": "gemma-3-1b-it-Q4_K_M.gguf", "sha": "f0b45be0aac41bd6a100a4b5734cad5f67255bfb"}
 LLAMA = {"tag": "b13793", "sha256": "28b10b5de1dda70fd482254c165fc43b081ff696482aab792651de31e6ef547d",
          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13793/llama-b13793-bin-win-vulkan-x64.zip"}
 BELEBELE_SHA = "c8e56b6fb6e58e7000e648ffb8828375ac7c059b"

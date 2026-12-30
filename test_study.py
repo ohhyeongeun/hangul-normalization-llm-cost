@@ -72,3 +72,24 @@ def test_content_measure():
     k = lambda x: [1] * x + [2] * (100 - x)
     s = summarise({"right_nfc": k(60), "wrong_nfc": k(30), "right_nfd": k(33), "wrong_nfd": k(30), "side": k(60), "truth": [1] * 100})
     assert abs(s["content_lost"][0] - .27) < 1e-9 and abs(s["share_of_content_kept"][0] - .1) < 1e-9
+
+
+def test_new_questions_are_new():
+    from unshielded import new_questions
+    rows, used = new_questions(), {r["link"] for r in belebele(["kor_Hang"])["kor_Hang"]}
+    assert len(rows) == 300 == len({(r["link"], r["question_number"]) for r in rows})
+    assert len({r["link"] for r in rows}) == 188 and not used & {r["link"] for r in rows}
+    assert rows == new_questions()
+
+
+def test_passage_interval_and_reading_rule():
+    from unshielded import boot, summarise, verdict
+    rng = np.random.default_rng(0)
+    v = rng.integers(0, 2, 200)
+    one, pairs = boot(np.arange(200))(v), boot(np.repeat(np.arange(200), 2))(np.repeat(v, 2))
+    assert np.allclose(one, pairs)  # a repeated question on the same passage adds no precision
+    k = lambda x: [1] * x + [2] * (200 - x)
+    base = {"right_nfc": k(150), "wrong_nfc": k(70), "truth": [1] * 200, "link": list(range(200))}
+    assert verdict(summarise(base | {"right_nfd": k(110), "wrong_nfd": k(70)})) == "some content is read"
+    assert verdict(summarise(base | {"right_nfd": k(70), "wrong_nfd": k(70)})) == "claim extends"
+    assert verdict(summarise(base | {"right_nfc": k(70), "right_nfd": k(70), "wrong_nfd": k(70)})).startswith("says nothing")

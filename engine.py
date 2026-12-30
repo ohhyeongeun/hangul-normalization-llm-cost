@@ -95,7 +95,14 @@ class Model:
 
     def close(self):
         self.proc.terminate()
-        self.proc.wait(30)
+        try:
+            self.proc.wait(30)
+        except subprocess.TimeoutExpired:  # slow to leave the GPU: never lose finished answers over it
+            self.proc.kill()
+            try:
+                self.proc.wait(120)
+            except subprocess.TimeoutExpired:
+                print("llama-server is still closing", flush=True)
         self.log.close()
 
     def __enter__(self):

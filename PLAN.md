@@ -81,3 +81,19 @@ A larger model that reads better has more to lose, so a drop in points can grow 
 
 ## Interruption of Addition 7 (30 December 2026)
 The computer restarted at 09:16 KST, during the second model (198 of 300 questions, only running averages kept). HyperCLOVA X had finished and its saved answers are reused unchanged (`resume/swap.json` in this repository's history; now part of `results/swap.json`). Qwen3 4B is scored again from its first question, with the same code, questions and rules.
+
+## Addition 8 (after version 1.1.1 was released; committed before any score of this experiment)
+Addition 7 was called the last step. A later review found a gap that could overturn a published claim, so one more experiment follows.
+
+**The gap.** "Larger models do not resist, up to 4B" was tested only with Qwen3. Qwen3's original tokenizer recomposes decomposed Hangul, so Qwen3 may never have seen the decomposed form in training, whatever its size. Gemma 3's tokenizer does not repair it, but was tested only at 1B.
+
+- **Setup.** Gemma 3 at 4B (primary) and 1B, both at 4 bits, Korean scaffold, text through the server's tokenizer, answers by letter.
+- **New questions.** 300 Korean Belebele questions on the 188 passages that no earlier run used: one question per passage, then a second one for 112. Intervals resample passages.
+- **Conditions.** The question's own passage or another's (closest decomposed token count), each composed and fully decomposed.
+- **Primary.** Right minus wrong passage, decomposed, 4B, paired, 95% interval.
+- **Reading.** If right minus wrong, composed, is not above 0, the test says nothing. Otherwise: interval above 0, *some content is read* and the published claim must change; upper end below 5 points, *the claim extends* to a family without that repair step; anything else, *inconclusive*.
+- **Limits known now.** 1B may not use the composed passage by letter at all; then it says nothing. Two sizes cannot show a trend. What Gemma saw in training is not known.
+- This is the last experiment before the next release, whatever it shows.
+
+## Interruption of Addition 8 (30 December 2026)
+Gemma 3 4B (primary) finished all 1,200 prompts. Its server then took more than 30 seconds to close, the program stopped there, and Gemma 3 1B was never started. The computer had also slept for 4 h 19 min during the 4B model; the same process went on afterwards, and accuracy does not depend on time. The saved 4B answers are reused unchanged from the first run; only the secondary 1B model is still to be scored, with the same questions and rules. This was written after the 4B result was read and before any 1B score.
