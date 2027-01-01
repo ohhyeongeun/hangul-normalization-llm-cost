@@ -1,0 +1,146 @@
+{
+  "qwen": {
+    "before_nfc": {
+      "correct": 147,
+      "n": 300,
+      "accuracy_pct": 49.0,
+      "tokens": 71077
+    },
+    "before_nfd": {
+      "correct": 81,
+      "n": 300,
+      "accuracy_pct": 27.0,
+      "tokens": 223031
+    },
+    "after_nfc": {
+      "correct": 147,
+      "n": 300,
+      "accuracy_pct": 49.0,
+      "tokens": 71077
+    },
+    "after_nfd": {
+      "correct": 81,
+      "n": 300,
+      "accuracy_pct": 27.0,
+      "tokens": 223031
+    },
+    "enabled_nfd": {
+      "correct": 147,
+      "n": 300,
+      "accuracy_pct": 49.0,
+      "tokens": 71077
+    },
+    "before_nfd_to_after_nfd": {
+      "changes": 0,
+      "gains": 0,
+      "losses": 0,
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ]
+    },
+    "before_nfd_to_enabled_nfd": {
+      "changes": 212,
+      "gains": 105,
+      "losses": 39,
+      "delta_pp": 22.0,
+      "ci95_pp": [
+        14.67,
+        29.67
+      ]
+    },
+    "after_nfc_to_enabled_nfd": {
+      "changes": 0,
+      "gains": 0,
+      "losses": 0,
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ]
+    },
+    "before_nfc_to_after_nfc": {
+      "changes": 0,
+      "gains": 0,
+      "losses": 0,
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "hyper": {
+    "before_nfc": {
+      "correct": 72,
+      "n": 300,
+      "accuracy_pct": 24.0,
+      "tokens": 53422
+    },
+    "before_nfd": {
+      "correct": 67,
+      "n": 300,
+      "accuracy_pct": 22.33,
+      "tokens": 472347
+    },
+    "after_nfc": {
+      "correct": 72,
+      "n": 300,
+      "accuracy_pct": 24.0,
+      "tokens": 53422
+    },
+    "after_nfd": {
+      "correct": 67,
+      "n": 300,
+      "accuracy_pct": 22.33,
+      "tokens": 472347
+    },
+    "enabled_nfd": {
+      "correct": 72,
+      "n": 300,
+      "accuracy_pct": 24.0,
+      "tokens": 53422
+    },
+    "before_nfd_to_after_nfd": {
+      "changes": 0,
+      "gains": 0,
+      "losses": 0,
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ]
+    },
+    "before_nfd_to_enabled_nfd": {
+      "changes": 25,
+      "gains": 9,
+      "losses": 4,
+      "delta_pp": 1.67,
+      "ci95_pp": [
+        -0.67,
+        4.0
+      ]
+    },
+    "after_nfc_to_enabled_nfd": {
+      "changes": 0,
+      "gains": 0,
+      "losses": 0,
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ]
+    },
+    "before_nfc_to_after_nfc": {
+      "changes": 0,
+      "gains": 0,
+      "losses": 0,
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

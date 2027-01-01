@@ -1,0 +1,100 @@
+{
+  "qwen": {
+    "tokenizer": "Qwen/Qwen3-0.6B",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "version": "0.23.3",
+    "tokenizer_sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "weights_sha256": "e150ed544dfe6016930c026a93913a5e3184181ebfe6ab2223ae01dd0491784c",
+    "options": [
+      362,
+      425,
+      356,
+      422
+    ],
+    "conditions": {
+      "parent/ids/nfc": {
+        "hf_matches": 300,
+        "tokens": 71077
+      },
+      "parent/ids/nfd": {
+        "hf_matches": 0,
+        "tokens": 223031
+      },
+      "parent/nfc/nfc": {
+        "hf_matches": 300,
+        "tokens": 71077
+      },
+      "parent/nfc/nfd": {
+        "hf_matches": 0,
+        "tokens": 223031
+      },
+      "pr/ids/nfc": {
+        "hf_matches": 300,
+        "tokens": 71077
+      },
+      "pr/ids/nfd": {
+        "hf_matches": 0,
+        "tokens": 223031
+      },
+      "pr/nfc/nfc": {
+        "hf_matches": 300,
+        "tokens": 71077
+      },
+      "pr/nfc/nfd": {
+        "hf_matches": 300,
+        "tokens": 71077
+      }
+    },
+    "pre": "qwen2",
+    "nfc_key": "absent"
+  },
+  "hyper": {
+    "tokenizer": "naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B",
+    "revision": "3da5046fb0195d14f2497de198136987d35fd644",
+    "version": "0.23.3",
+    "tokenizer_sha256": "1ce80c377be4ae8a4e57758da0d6ee3dc6da3f25857d72c07a52a156d7de7fab",
+    "weights_sha256": "4e0f3dd8c85d87c7cf1c34c15ef77f5fe9fb4efa8bd78eb2f27890787a25d3a2",
+    "options": [
+      362,
+      426,
+      356,
+      423
+    ],
+    "conditions": {
+      "parent/ids/nfc": {
+        "hf_matches": 300,
+        "tokens": 53422
+      },
+      "parent/ids/nfd": {
+        "hf_matches": 0,
+        "tokens": 472347
+      },
+      "parent/nfc/nfc": {
+        "hf_matches": 300,
+        "tokens": 53422
+      },
+      "parent/nfc/nfd": {
+        "hf_matches": 0,
+        "tokens": 472347
+      },
+      "pr/ids/nfc": {
+        "hf_matches": 300,
+        "tokens": 53422
+      },
+      "pr/ids/nfd": {
+        "hf_matches": 0,
+        "tokens": 472347
+      },
+      "pr/nfc/nfc": {
+        "hf_matches": 300,
+        "tokens": 53422
+      },
+      "pr/nfc/nfd": {
+        "hf_matches": 300,
+        "tokens": 53422
+      }
+    },
+    "pre": "dbrx",
+    "nfc_key": "absent"
+  }
+}

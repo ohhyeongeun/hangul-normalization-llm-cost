@@ -3,3 +3,19 @@ __pycache__/
 *.pyc
 .pytest_cache/
 out/
+
+# Local models, llama.cpp readers and unaggregated experiment outputs
+/*.full
+/*.full.part
+/*.tokenizer.json
+/reader-parent
+/reader-pr
+/libparent/
+/libpr/
+/audit/
+/measured/
+/validation/nfc30708/hangul-check.*/
+/validation/nfc30708/probe
+/validation/nfc30708/old/
+/validation/nfc30708/parent/
+/validation/nfc30708/pr/

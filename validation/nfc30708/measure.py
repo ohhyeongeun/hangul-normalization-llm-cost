@@ -72,7 +72,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
     parser.add_argument("--audit", action="store_true")
-    parser.add_argument("--shards", type=int, default=2)
+    parser.add_argument("--shards", type=int, default=1)
     parser.add_argument("--part", type=int, help="run a single zero-based shard per model and revision")
     parser.add_argument("--activated", action="store_true", help="score PR NFD with explicit NFC override only")
     parser.add_argument("--limit", type=int, default=300)

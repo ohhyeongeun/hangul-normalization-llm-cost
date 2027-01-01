@@ -1,0 +1,18 @@
+{
+  "Qwen3 0.6B": {
+    "n": 300,
+    "nfc_tokens": 71077,
+    "nfd_tokens": 223031,
+    "ratio": 3.137878638659482,
+    "restored": 300,
+    "ko_raw_correct": 145,
+    "ko_raw_nfd_correct": 78
+  },
+  "HyperCLOVA X SEED 0.5B": {
+    "n": 300,
+    "nfc_tokens": 53422,
+    "nfd_tokens": 472347,
+    "ratio": 8.841806746284302,
+    "restored": 300
+  }
+}

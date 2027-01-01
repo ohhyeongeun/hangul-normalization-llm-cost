@@ -1,0 +1,11 @@
+negative control: base probe in place of PR probe (expected exit 1)
+load: token to piece cache size = 0.9338 MB
+Traceback (most recent call last):
+  File "kit/regression.py", line 112, in <module>
+    print(json.dumps(regression(Path(sys.argv[1]), sys.argv[2:]), indent=2))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "kit/regression.py", line 86, in regression
+    check((a == b) == expect_match, tag + " equality " + name)
+  File "kit/regression.py", line 34, in check
+    raise AssertionError(label)
+AssertionError: pr/true equality word
