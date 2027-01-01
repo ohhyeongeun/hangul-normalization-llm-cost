@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,9 +29,13 @@ def worker(job):
     begin = time.monotonic()
     with path.open("x") as out, (folder / (code + ".log")).open("w") as err:
         with subprocess.Popen(["./reader-" + rev, model + ".full", mode, "1"],
+                              env={**os.environ, "LD_LIBRARY_PATH": str(Path("lib" + rev).resolve())},
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err) as p:
             try:
-                key, pre, *options = p.stdout.readline().decode().split()
+                header = p.stdout.readline().decode().split()
+                if len(header) != 6:
+                    raise RuntimeError(code + " cannot load reader, see " + err.name)
+                key, pre, *options = header
                 if key != "absent" or len(options) != 4:
                     raise RuntimeError(code + " unexpected model")
                 for i in range(shard, len(rows), count):

@@ -6,26 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ninja-build
-          NATIVE=OFF JOBS=4 bash validation/nfc30708/build_reader.sh
-          tar czf readers.tgz reader-parent reader-pr libparent libpr
-      - uses: actions/upload-artifact@v7
-        with:
-          name: readers
-          path: readers.tgz
-          retention-days: 1
   paired:
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -39,11 +22,15 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: readers
+          run-id: 53098919464
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Run paired CPU inference
         env:
           PART: ${{ matrix.part }}
         run: |
+          echo "$(sha256sum readers.tgz)"
           tar xzf readers.tgz
+          trap 'tail -n 4 measured/*.log 2>/dev/null || true' ERR
           python3 -m venv .venv
           source .venv/bin/activate
           pip install numpy==2.3.5
