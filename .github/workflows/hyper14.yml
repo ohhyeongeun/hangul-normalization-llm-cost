@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        part: [9, 11]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -46,6 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL --retry 4 https://huggingface.co/mradermacher/HyperCLOVAX-SEED-Text-Instruct-0.5B-GGUF/resolve/7331ed116c4dc7e23f5212f58b440b74945bd336/HyperCLOVAX-SEED-Text-Instruct-0.5B.Q8_0.gguf -o hyper.full
+          python3 -c 'from data import belebele; belebele(["eng_Latn", "kor_Hang"])'
           python3 validation/hyper14/run.py on "$PART" 20 2 >on.jsonl 2>on.log &
           on_pid=$!
           python3 validation/hyper14/run.py off "$PART" 20 2 >off.jsonl 2>off.log &
