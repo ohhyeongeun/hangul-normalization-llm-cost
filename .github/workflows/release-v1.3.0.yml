@@ -1,0 +1,35 @@
+name: Publish paper v1.3.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.3.0.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'ohhyeongeun/hangul-normalization-llm-cost' && github.event.before == '8c9388cbe284379712a0330ce99cecdf1ae62441'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify and package reviewed files
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx 'version: 1.3.0' CITATION.cff
+          sha256sum -c paper/SHA256SUMS-v1.3.0
+          mkdir dist
+          cp paper/main.pdf dist/hangul-normalization-llm-cost-v1.3.0.pdf
+          zip -q dist/figures-and-results-v1.3.0.zip figs/*.pdf figs/*.svg \
+            validation/nfc30708/{paired.csv,accuracy.json,results.json,tokenizer_audit.json,README.md,fixture.md}
+          (cd dist && sha256sum *.pdf *.zip > SHA256SUMS)
+      - name: Create release at the reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release create v1.3.0 --target "$GITHUB_SHA" \
+            --title "v1.3.0 · Korean NFC and existing GGUF files" \
+            --notes-file paper/RELEASE-v1.3.0.md dist/*.pdf dist/*.zip dist/SHA256SUMS

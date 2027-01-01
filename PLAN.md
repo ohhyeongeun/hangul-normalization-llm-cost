@@ -97,3 +97,12 @@ Addition 7 was called the last step. A later review found a gap that could overt
 
 ## Interruption of Addition 8 (30 December 2026)
 Gemma 3 4B (primary) finished all 1,200 prompts. Its server then took more than 30 seconds to close, the program stopped there, and Gemma 3 1B was never started. The computer had also slept for 4 h 19 min during the 4B model; the same process went on afterwards, and accuracy does not depend on time. The saved 4B answers are reused unchanged from the first run; only the secondary 1B model is still to be scored, with the same questions and rules. This was written after the 4B result was read and before any 1B score. The 1B model was then scored in 17 minutes (30 December 2026, 22:44 to 23:01 KST).
+
+## Addition 9 · Existing GGUF compatibility (1 January 2027, retrospective)
+
+This entry records a completed post hoc analysis for v1.3.0. It makes no claim of preregistration. The original v1.2.0 results remain unchanged.
+
+- Compare the parent and patch of llama.cpp PR #30708 for the same two Q8_0 files, both missing the NFC key. Assess the patch alone separately from enabling NFC at load time.
+- Reuse the original 300 Korean questions. Score NFC and NFD for each build, plus NFD with the override on the patch. Compare token IDs to the pinned reference and pair choices by item. Bootstrap the accuracy difference over questions with 2,000 draws and seed 20261229.
+- Report letter bias and the number of gains and losses. The CPU scores do not isolate the effect of the backend relative to the original Vulkan experiment.
+- Check the three metadata states separately on a vocabulary-only fixture. See [the evidence and scripts](validation/nfc30708/README.md).

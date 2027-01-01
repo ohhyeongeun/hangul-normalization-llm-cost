@@ -1,19 +1,18 @@
 # 한국어는 AI에서 얼마나 더 비싼가: 토큰, 시간, 그리고 풀린 자모
 
-> **Abstract.** We measure what the same content costs in Korean and in English across 27 tokenizers and in models of 0.5 to 4 billion parameters. Among tokenizers released since
-> 2024, Korean takes 0.89 to 1.92 times the English tokens. Decomposed Hangul (Unicode NFD) is the larger problem: across all 27, tokenizers without a normaliser need 2.5 to 11.3
-> times the tokens of normal Korean, and a fully decomposed passage helped models of 0.5 to 1B parameters, and Qwen3 up to 4B, no more than no passage at all. Gemma 3 at 4B, whose own tokenizer never repairs such text, gave weak evidence on new questions that a little is read: the right passage beat a wrong one by 6.7 points [0.7, 12.5], against 35.0 for composed text. Prompt length alone does not explain the loss. Two models whose original tokenizer repairs such text lose
-> that protection when plain text is sent to llama.cpp, build b13793. Converting text to NFC first avoids the problem. Reading time grows less than token count on short passages.
+**v1.3.0 · 2027-01-01**  |  [영문 논문 PDF](paper/main.pdf) · [LaTeX 원문](paper/main.tex) · [호환성 검증](validation/nfc30708/README.md) · [릴리스](https://github.com/ohhyeongeun/hangul-normalization-llm-cost/releases/tag/v1.3.0)
 
-영문 논문 초안: [paper/main.pdf](paper/main.pdf). AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
+> **Abstract.** Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the English tokens. In the full survey of 27 tokenizers, the 16 distinct ones that leave Hangul decomposed need 2.5 to 11.3 times as many tokens for NFD as for NFC. Decomposition eroded the benefit of the correct passage on Korean reading questions. In a follow-up with two existing GGUF files lacking the NFC key, the tested llama.cpp patch alone changed no choices. Enabling NFC on the patched runtime restored all 300 composed token sequences and choices per model. Qwen3 0.6B gained 22.00 percentage points [14.67, 29.67]. HyperCLOVA X SEED 0.5B gained 1.67 points [−0.67, 4.00] and chose A on 96% of items.
+
+AI의 도움을 받은 연구 초안이며 동료 심사를 거치지 않았습니다. v1.3.0은 기존 논문에 CPU 호환성 실험을 별도 절로 추가했습니다. [기존 실행](https://github.com/ohhyeongeun/hangul-normalization-llm-cost/actions/runs/53099490466)의 추론 기록을 다시 집계했고, 개정 과정에서 모델 추론을 반복하지 않았습니다.
 
 ## 결론
 
-1. **풀린 자모(NFD)는 비용뿐 아니라 답도 망가뜨립니다.** `한글`이 `ㅎㅏㄴㄱㅡㄹ`처럼 자모로 쪼개져 저장된 글입니다. 화면에서는 똑같아 보입니다. 이를 합쳐 주지 않는 토크나이저에서는 토큰이 2.5~11.3배로 늘고,
+1. **풀린 자모(NFD)는 비용뿐 아니라 답도 망가뜨립니다.** 예를 들어 `한`은 NFC에서 U+D55C 한 글자이고 NFD에서 U+1112, U+1161, U+11AB 세 자모입니다. 화면에서는 같아 보일 수 있습니다. 이를 합쳐 주지 않는 토크나이저에서는 토큰이 2.5~11.3배로 늘고,
    지문을 통째로 풀면 정답률이 **지문을 아예 주지 않은 것보다 나을 것이 없는 수준**으로 떨어졌습니다(HyperCLOVA X, Gemma 3, Qwen3에서 시험). Qwen3는 0.6B에서 4B까지 키워도 견디는 기미가 없었습니다. 다만 원래 토크나이저가 자모를 합쳐 주지 않는 Gemma 3 4B에서는, 새 문제에서 **내용을 조금은 읽는다는 약한 증거**가 나왔습니다. 맞는 지문의 이점이 일반 글에서는 35.0%p, 풀린 글에서는 6.7%p(0.7 ~ 12.5)였습니다. 대부분을 잃는다는 점은 같습니다.
 2. **원래 토크나이저의 보호가 실제 서버에서는 빠질 수 있습니다.** Qwen3와 HyperCLOVA X의 원래 토크나이저는 자모를 다시 합칩니다. 그러나 같은 글을 llama.cpp(b13793)에 그대로 보내면 이 단계가 빠져
    토큰이 각각 3.1배, 8.8배가 되고, Qwen3의 정답률은 48.3%에서 26.0%로 떨어졌습니다.
-3. **해결은 간단합니다.** 모델에 보내기 전에 NFC로 합치면 됩니다. 시험한 네 모델의 300문제 모두에서 입력이 원래대로 돌아왔습니다.
+3. **원래 입력이 NFC라면 먼저 NFC로 합칠 수 있습니다.** 시험한 네 모델의 300문제 모두에서 입력이 원래대로 돌아왔습니다.
 
    ```python
    import unicodedata
@@ -39,7 +38,7 @@
 - 다른 말뭉치(NTREX-128)로 재도 순위가 거의 같습니다(순위상관 0.99).
 - 토큰당 요금이 같다면 입력 요금의 비율은 토큰 비율과 같습니다. 서비스별 실제 요금은 비교하지 않았습니다.
 
-## 추가 검증 · llama.cpp #30708과 기존 GGUF (2027-01-01)
+## v1.3.0 추가 검증 · llama.cpp #30708과 기존 GGUF
 
 [두 실제 모델의 독해 결과 및 재현 코드](validation/nfc30708/README.md) · [11,172개 한글 음절 회귀 테스트](validation/nfc30708/fixture.md)
 
@@ -50,13 +49,26 @@ v1.2.0에서 쓴 두 Q8_0 파일을 직접 확인하니 모두 `tokenizer.ggml.n
 | Qwen3 0.6B | 27.00% | 27.00% | 49.00% |
 | HyperCLOVA X SEED 0.5B | 22.33% | 22.33% | 24.00% |
 
-Qwen3는 NFC 활성화로 22.00%p 올랐습니다. HyperCLOVA X의 1.67%p 차이는 95% 구간에 0을 포함하고, 활성화 후에도 96%에서 A를 골랐습니다. 아래의 b13793 서버 결과는 원래 연구의 기록입니다.
+![두 모델에서 NFD 입력을 처리한 세 조건의 토큰 총량과 독해 정답률](figs/compatibility.svg)
+
+*왼쪽은 300문항의 총 입력 토큰 수이고 오른쪽은 정답률입니다. 점선은 무작위로 고를 때의 25%입니다. PR에서 NFC를 켜면 Qwen3는 223,031개에서 71,077개로, HyperCLOVA X는 472,347개에서 53,422개로 줄었습니다.*
+
+![PR 직전 대비 PR과 NFC 활성화를 함께 적용한 정답률 차이와 95% 구간](figs/paired_effect.svg)
+
+*같은 NFD 문항에서 PR 직전과 PR 적용 및 NFC 활성화 조건을 비교했습니다. 점은 정답률 차이(%p), 선은 문항 쌍을 유지해 2,000회 재표집한 95% 구간입니다. 세로 점선은 차이 0입니다.*
+
+- **Qwen3**는 81문항에서 147문항으로 정답이 66개 늘었습니다. 오답 105개가 정답으로, 정답 39개가 오답으로 바뀌었습니다. 차이는 +22.00%p(14.67~29.67)입니다.
+- **HyperCLOVA X**는 67문항에서 72문항으로 정답이 5개 늘었습니다. 차이는 +1.67%p(−0.67~4.00)로 구간에 0을 포함합니다. 활성화 후에도 300문항 중 288개에서 A를 선택해 독해 능력 향상으로 해석하기 어렵습니다.
+
+두 모델의 5개 조건에서 같은 300문항을 재사용했습니다. 모델을 불러올 때 메모리에서만 NFC 키를 지정했고 파일은 수정하지 않았습니다. 별도의 Qwen2 어휘 검사에서는 빌드 3개와 키 상태 3개를 조합했습니다. PR에서 키가 참인 경우에만 한글 11,172음절의 NFC와 NFD 토큰 ID가 모두 일치했습니다.
+
+[문항별 선택과 정오](validation/nfc30708/paired.csv) · [통계 결과](validation/nfc30708/accuracy.json) · [토큰 대조](validation/nfc30708/tokenizer_audit.json) · [회귀 검사](validation/nfc30708/results.json)
 
 ## 풀린 자모와 정답률
 
 ![NFD와 질문 형식에 따른 정답률](figs/accuracy.svg)
 
-*Belebele 한국어 독해 300문제, 선은 95% 구간, 점선은 찍기 수준(25%). (a) 같은 문제를 일반 한국어와 풀린 자모로 물었을 때. (b) 일반 한국어를 네 가지 형식으로 물었을 때.*
+*기존 b13793 Vulkan 실험입니다. Belebele 한국어 독해 300문제, 선은 95% 구간, 점선은 찍기 수준(25%). (a) 같은 문제를 일반 한국어와 풀린 자모로 물었을 때. (b) 일반 한국어를 네 가지 형식으로 물었을 때.*
 
 | 모델 | 입력 방법 | 토큰 배수 | 일반 한국어 | 풀린 자모 | 차이 (95% 구간) |
 |---|---|---|---|---|---|
@@ -147,7 +159,7 @@ Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 �
 - **추론만의 전력은 재지 못했습니다.** 노트북 프로세서는 쉴 때 약 20 W, 추론할 때 약 21 W를 썼습니다. 다른 프로그램이 돌고 있었기 때문입니다. 그래서 `results/cost.json`의 전력 비율은 시간 비율과 거의 같고,
   쉬는 전력을 뺀 값은 쓸 수 없습니다.
 
-## 방법
+## 원 연구의 방법
 
 - **토큰 비율**: 같은 문장 묶음의 토큰 합계 비율입니다. 특수 토큰은 뺐습니다. 구간은 원문 기사를 단위로 2,000번 다시 뽑아 구했습니다.
 - **정답률**: Belebele에서 지문이 겹치지 않게 300문제를 시드로 뽑아 모든 언어와 조건에 똑같이 썼습니다. A~D 중 모델이 가장 높게 본 글자를 답으로 삼았습니다.
@@ -169,7 +181,7 @@ Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 �
 - FLORES, NTREX, Belebele은 영어에서 번역한 글입니다. 번역문은 원래 한국어로 쓴 글보다 길 수 있습니다.
 - 지문 이해 시험에서는 지문만 풀고 질문은 그대로 두었습니다. 풀린 글을 읽지 못한 것인지, 풀린 지문을 일반 질문과 연결하지 못한 것인지는 가리지 못합니다. 풀린 지문을 바꾸면 300문제 중 52개(HyperCLOVA X)와 72개(Qwen3 4B)에서 답이 바뀌므로, 글이 출력에 영향은 주지만 정답에 도움이 된다는 증거는 없습니다.
 - 일부만 풀린 글은 지문의 단어를 무작위로 골라 만들었습니다. 파일 이름처럼 특정 부분만 풀린 실제 글과는 다를 수 있습니다.
-- 서버 시험은 llama.cpp의 한 버전과 네 모델 파일에 대한 것입니다. 다른 서버나 상용 API는 시험하지 않았습니다.
+- 원 서버 시험은 b13793과 네 모델 파일을 다룹니다. 추가 CPU 실험은 두 커밋과 두 Q8_0 파일에 한정됩니다. 실행 환경이 달라 원 서버와 CPU 사이의 점수 차이를 PR 효과로 볼 수 없습니다. 다른 서버나 상용 API는 시험하지 않았습니다.
 - 토큰 수는 공개된 토크나이저로 셌습니다. XLM-R은 원래 SentencePiece가 아니라 Hugging Face 토크나이저의 값입니다.
 
 ## 선행 연구
@@ -186,6 +198,12 @@ Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 �
 uv run --locked python figs/make.py   # 저장된 결과로 그림 다시 그리기, 인터넷 불필요
 uv run --locked pytest                # 시험 (처음에 Belebele를 내려받습니다)
 uv run --locked python paper/check_numbers.py  # 논문의 수치를 결과와 대조
+(cd paper && pdflatex -halt-on-error main.tex && pdflatex -halt-on-error main.tex)  # TeX Live 필요
+```
+
+CPU 비교의 빌드와 실행 절차는 [검증 안내](validation/nfc30708/README.md)를 따릅니다. 아래는 기존 서버 실험을 새로 실행하는 명령입니다.
+
+```sh
 uv run --locked python run_survey.py  # 토큰 수(약 3분)와 정답률(노트북에서 약 2시간)
 uv run --locked python run_wording.py # 질문 형식과 서버 토크나이저 (약 2시간)
 uv run --locked python run_dose.py    # 지문을 푼 비율별 정답률 (약 2시간)

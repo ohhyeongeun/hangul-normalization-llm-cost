@@ -32,6 +32,7 @@ def tokens(survey):
     a.set_yticks(range(len(rows)), [" / ".join([t["label"], *t["same_as"]]) + f" ({min([t['date']] + [u['date'] for u in survey['tokenizers'] if u['label'] in t['same_as']])[:4]})"
                                     for t in rows])
     a.set_ylim(-.7, len(rows) - .3)
+    a.set_ylabel("Tokenizer and first release year")
     a.set_xlabel("Korean / English tokens")
     b.set_xlabel("Korean tokens, NFD / NFC")
     a.legend(loc="lower right")
@@ -48,7 +49,7 @@ def accuracy(survey, wording):
     fig, (a, b) = figure_grid(1, 2, width=WIDE, ratio=0.42, sharey=True, gridspec_kw={"width_ratios": [1, 1.35]})
     acc = lambda m: survey["accuracy"][m]["accuracy"]
     alt = lambda m: wording[m]["accuracy"]
-    pairs = [("Qwen3\n(plain text)", alt("Qwen3 0.6B")["ko_raw"], alt("Qwen3 0.6B")["ko_raw_nfd"]),
+    pairs = [("Qwen3\n(0.6B)", alt("Qwen3 0.6B")["ko_raw"], alt("Qwen3 0.6B")["ko_raw_nfd"]),
              ("Llama 3.2", acc("Llama 3.2 1B")["ko"], acc("Llama 3.2 1B")["ko_nfd"]),
              ("Gemma 3", acc("Gemma 3 1B")["ko"], acc("Gemma 3 1B")["ko_nfd"]),
              ("Gemma 3\n(chat)", alt("Gemma 3 1B")["ko_chat"], alt("Gemma 3 1B")["ko_chat_nfd"])]
@@ -125,11 +126,80 @@ def reading(dose, size):
     save(fig, str(HERE / "reading"))
 
 
+def compatibility(report):
+    """CPU measurements only. Repeated conditions share the same items."""
+    import matplotlib.pyplot as plt
+    models = [("qwen", "Qwen3 0.6B"), ("hyper", "HyperCLOVA X SEED 0.5B")]
+    states = [("before_nfd", "Parent", "#87939c"), ("after_nfd", "Patch alone", "#425563"),
+              ("enabled_nfd", "Patch + NFC", PALETTE["blue"])]
+    fig, axes = plt.subplots(1, 2, figsize=(WIDE, 2.92), sharey=True)
+    fig.subplots_adjust(left=.211, right=.978, wspace=.15, bottom=.19, top=.86)
+    for j, (ax, key, title, maximum) in enumerate(zip(
+            axes, ("tokens", "accuracy_pct"),
+            ("(a)   Prompt length", "(b)   Letter-choice accuracy"), (600000, 62))):
+        ax.set_title(title, loc="left", weight="bold", pad=9, fontsize=8.5)
+        ax.set_xlabel("Correct answers (%)" if j else "Input tokens across 300 prompts")
+        ax.set_xlim(0, maximum)
+        ax.set_ylim(-.63, 7.55)
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        ax.grid(axis="x", color="#cad2d6", lw=.45)
+        if j:
+            ax.set_xticks([0, 10, 20, 30, 40, 50, 60])
+            ax.axvline(25, color="#777777", lw=.7, ls=":", zorder=1)
+        else:
+            ax.set_xticks([0, 100000, 200000, 300000, 400000, 500000],
+                          ["0", "100k", "200k", "300k", "400k", "500k"])
+        for group, (model, label) in enumerate(models):
+            y0 = 6.05 - 4.12 * group
+            ax.axhspan(y0 + .55, y0 + 1.4, color="#eff3f5", zorder=2)
+            if j == 0:
+                ax.text(-.375, y0 + .96, label, weight="bold", va="center", transform=ax.get_yaxis_transform(),
+                        fontsize=8.4, color="#193746")
+            for k, (condition, name, color) in enumerate(states):
+                y = y0 - k * .92
+                value = report[model][condition][key]
+                ax.barh(y, value, height=.56, color=color)
+                if j == 0:
+                    ax.text(-.04, y, name, va="center", ha="right", transform=ax.get_yaxis_transform(), fontsize=8)
+                number = f"{value:.2f}%" if j else f"{value:,}"
+                ax.text(value + maximum * .018, y, number, va="center", fontsize=7.6,
+                        weight="bold" if k == 2 else "normal", color="#143449",
+                        bbox=dict(facecolor="white", edgecolor="none", pad=.45))
+    axes[0].set_ylabel("Model and runtime", labelpad=77)
+    save(fig, str(HERE / "compatibility"))
+
+    fig, ax = plt.subplots(figsize=(WIDE, 1.78))
+    fig.subplots_adjust(left=.25, right=.74, top=.82, bottom=.32)
+    ax.set_xlim(-6, 33)
+    ax.set_ylim(-.52, 1.52)
+    ax.set_xticks([0, 10, 20, 30])
+    ax.set_xlabel("Change in accuracy (percentage points)")
+    ax.axvline(0, ls=":", color="#363f48", lw=.9)
+    ax.grid(False)
+    ax.spines["left"].set_visible(False)
+    ax.set_yticks([1, 0], [label for _, label in models], fontsize=8)
+    ax.tick_params(axis="y", length=0)
+    ax.text(1.02, 1.04, "Estimate  [95% interval]", transform=ax.transAxes, weight="bold", fontsize=8)
+    for i, (model, _) in enumerate(models):
+        result = report[model]["before_nfd_to_enabled_nfd"]
+        value = result["delta_pp"]
+        lo, hi = result["ci95_pp"]
+        ax.errorbar(value, 1-i, xerr=[[value-lo], [hi-value]], color=PALETTE["blue"],
+                    fmt="o", ms=5, lw=1.6, capsize=3)
+        ax.text(1.02, 1-i, f"{value:+.2f}  [{lo:.2f}, {hi:.2f}]", transform=ax.get_yaxis_transform(),
+                va="center", fontsize=8)
+    save(fig, str(HERE / "paired_effect"))
+
+
 if __name__ == "__main__":
     read = lambda n: json.loads((HERE.parent / "results" / n).read_text(encoding="utf8"))
     use_style()
+    # Embed TrueType outlines consistently across systems, including Linux with Nimbus OTF.
+    matplotlib.rcParams["font.sans-serif"] = ["DejaVu Sans"]
     s = read("survey.json")
     tokens(s)
     accuracy(s, read("wording.json")["summary"])
     cost(read("cost.json")["summary"])
     reading(read("dose.json")["summary"], read("size.json")["summary"])
+    compatibility(json.loads((HERE.parent / "validation/nfc30708/accuracy.json").read_text()))

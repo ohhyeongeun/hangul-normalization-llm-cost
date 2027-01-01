@@ -9,20 +9,17 @@
 
 \title{Same Glyphs, Broken Input: The Cost of Korean and of\\Decomposed Hangul in Language Models}
 \author{ohhyeongeun}
-\date{30 December 2026}
+\date{Version 1.3.0 \quad 1 January 2027}
+\hypersetup{pdftitle={Same Glyphs, Broken Input: The Cost of Korean and of Decomposed Hangul in Language Models},
+pdfauthor={ohhyeongeun},pdfsubject={Korean tokenization and reading comprehension, v1.3.0}}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-The same content takes a different number of tokens in different languages, and the same Korean text takes a different number of tokens depending on how it is stored.
-We measure both effects. Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the tokens of English.
-Decomposed Hangul (Unicode NFD), which looks identical on screen, is a larger problem: among all 27 tokenizers, including older ones, the 16 distinct ones that do not recompose it need 2.5 to 11.3 times the tokens of composed Korean,
-and a fully decomposed passage helped most models we tested answer questions no more than leaving the passage out.
-This holds for HyperCLOVA X and Gemma 3 1B when answers are written in words, and for Qwen3 at 0.6, 1.7 and 4 billion parameters by letter; HyperCLOVA X and Qwen3 are affected because the server skips normalization. With a decomposed passage, the right one scores no higher than another question's: the difference is 0.7 points [$-3.0$, 4.3] in HyperCLOVA X and $-0.3$ [$-4.7$, 3.7] in Qwen3 4B, against 17.7 and 40.0 points for composed text. Gemma 3 4B, whose own tokenizer does not repair such text, gave weak evidence on new questions that a little is read: 6.7 points [0.7, 12.5], against 35.0 composed.
-Two models whose original tokenizer recomposes such text lose that protection when plain text is sent to one version of llama.cpp: for Qwen3 0.6B the prompt grows 3.1 times and accuracy falls from 48.3\% to 26.0\%.
-Converting text to NFC first restores the original input for all 300 prompts in all four models.
-On a laptop, the time to read a short Korean passage grew less than its token count in three of four models; the fourth had one disturbed round, and its median round agrees.
+Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the tokens of English for parallel text. Unicode decomposition has a larger effect. We find that among all 27 tokenizers, including older ones, the 16 distinct ones that do not recompose Hangul need 2.5 to 11.3 times as many tokens for decomposed Korean (NFD) as for composed Korean (NFC).
+With decomposed passages, the accuracy advantage of the correct passage over a mismatched one is 0.7 points [$-3.0$, 4.3] in HyperCLOVA X and $-0.3$ [$-4.7$, 3.7] in Qwen3 4B, against 17.7 and 40.0 points for composed text. On new questions, Gemma 3 4B retained a small advantage of 6.7 points [0.7, 12.5], against 35.0 composed.
+A follow-up on 300 Korean Belebele questions found that two existing GGUF files lacked an NFC setting. Updating llama.cpp to the tested patch alone changed no answers. Explicitly enabling NFC on that build restored the composed token sequences and choices for every item in both models. Qwen3 0.6B gained 22.00 percentage points [14.67, 29.67]. HyperCLOVA X SEED 0.5B gained 1.67 points [$-0.67$, 4.00] and chose A on 96\% of items. Token recovery was consistent across models, while evidence for higher accuracy depended on the model and scoring format.
 \end{abstract}
 
 \section{Introduction}
@@ -31,8 +28,9 @@ Recent work links that number to energy and context length \citep{ruf2026}. Kore
 Unicode allows a syllable such as \emph{han} to be stored as one code point (composed, NFC) or as two or three letters called jamo (decomposed, NFD).
 The two forms are canonically equivalent and look the same, so a user cannot see which one is being sent. Decomposed text is common in file names created on macOS.
 
-We ask four questions. How many more tokens does Korean take than English in current tokenizers? What does decomposition do to that number? Does it also change the answers?
+Our original study asked four questions. How many more tokens does Korean take than English in current tokenizers? What does decomposition do to that number? Does it also change the answers?
 And does measured time follow the token count?
+A subsequent compatibility test asks whether updating the runtime restores normalization for existing model files (Section~\ref{sec:compat}).
 
 The first question has been studied, and our values for GPT-4 and GPT-4o agree with earlier ones \citep{ruf2026}. The nearest work to the third is that of \citet{lee2026}, who show that jamo-level typing errors reduce accuracy in Korean.
 Our text contains no errors: only its encoding changes. \citet{ghosh2026} study alternative tokenizations of an unchanged string, whereas here the string itself changes while its meaning and appearance do not.
@@ -43,8 +41,8 @@ We did not carry out a systematic literature review.
 The language ratio is the summed count in Korean divided by that in English. Intervals are 95\% percentile intervals from 2,000 bootstrap draws of source articles. NTREX-128 \citep{federmann2022} serves as a replication.
 Tokenizers with identical counts in all 14 languages are treated as one, which leaves 21.
 
-\paragraph{Accuracy.} We draw 300 Belebele questions \citep{bandarkar2023}, one per passage, and use the same questions in every condition.
-Four models run as 8-bit files in llama.cpp (build b13793) on a laptop's integrated graphics: Qwen3 0.6B, Llama 3.2 1B, Gemma 3 1B and HyperCLOVA X SEED 0.5B.
+\paragraph{Original accuracy study.} We draw 300 Belebele questions \citep{bandarkar2023}, one per passage, and use the same questions across conditions except for the separate Gemma test below.
+Four models run as 8-bit files in llama.cpp (build b13793) on a laptop's integrated graphics via Vulkan, namely Qwen3 0.6B, Llama 3.2 1B, Gemma 3 1B and HyperCLOVA X SEED 0.5B.
 The answer is the most probable of the letters A to D, so chance is 25\%. In the main runs we send token ids made by each model's original tokenizer.
 In the \emph{plain text} condition the server tokenizes the text itself. For answers in words, a grammar allows only the four options and decoding is greedy, so the first tokens weigh most. One question with two identical options is counted as wrong throughout in that format. Intervals resample questions.
 
@@ -75,7 +73,7 @@ Multipliers tend to be larger where composed Korean is cheap (rank correlation $
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{../figs/accuracy.pdf}
-\caption{Accuracy on 300 Korean Belebele questions, with 95\% intervals. The dotted line is chance. (a) The same questions in composed and in decomposed Hangul. (b) Composed Korean in four prompt formats; ``answer in words'' was run for two models.}
+\caption{Original b13793 experiment. Accuracy on 300 Korean Belebele questions, with 95\% intervals. The dotted line is chance. (a) The same questions in composed and in decomposed Hangul. (b) Composed Korean in four prompt formats; ``answer in words'' was run for two models.}
 \label{fig:accuracy}
 \end{figure}
 
@@ -99,8 +97,7 @@ The models also crowd onto one letter: the share of the most common choice rises
 These scores alone do not show whether the model fails to understand the passage or only to pick a letter. Section~\ref{sec:reading} separates the two.
 
 \paragraph{Protection can be lost in serving.} The original tokenizers of Qwen3 and HyperCLOVA X convert text to NFC, so with them the two forms give identical input. In the llama.cpp build we used, this step is not applied to these models.
-None of the 300 decomposed prompts gave the original ids. The prompts grew from 71,077 to 223,031 tokens for Qwen3 and from 53,422 to 472,347 for HyperCLOVA X. In this format we scored the condition for Qwen3 only.
-The gap is known to the project's developers, and a pull request that extends normalization to more tokenizer types was open when we checked on 30 December 2026.\footnote{\url{https://github.com/ggml-org/llama.cpp/pull/30708}}
+None of the 300 decomposed prompts gave the original ids. The prompts grew from 71,077 to 223,031 tokens for Qwen3 and from 53,422 to 472,347 for HyperCLOVA X. In this b13793 plain-text condition we scored only Qwen3 0.6B. Its accuracy falls from 48.3\% to 26.0\%.
 Normalizing the text to NFC before sending it restored the original ids for all 300 prompts in each of the four models.
 
 \paragraph{Prompt format matters as much.} With the planned format, an English scaffold and a choice of letter, HyperCLOVA X scored 24.0\% in Korean while choosing ``A'' for 97\% of questions.
@@ -178,19 +175,55 @@ A line fitted to all rounds suggests a fixed cost of 0.05 to 0.22 seconds per re
 
 We could not measure the energy of inference itself. The processor drew about 20\,W while idle, because other programs were running, and about 21\,W while reading. Total energy ratios therefore repeat the time ratios.
 
+\section{Compatibility of existing GGUF files}\label{sec:compat}
+\paragraph{Design.} This post hoc analysis compares the parent (\texttt{6a72ead8115d}) and patch (\texttt{1daa229079e1}) of llama.cpp PR~\#30708.\footnote{\url{https://github.com/ggml-org/llama.cpp/pull/30708}}
+We used the llama.cpp C API on CPU with the original Q8\_0 files for Qwen3 0.6B and HyperCLOVA X SEED 0.5B. Both lacked \texttt{tokenizer.ggml.normalizer.nfc}. Both reference tokenizers apply NFC. We reused the original 300 questions with an English frame, converted passage, question and options together, and chose the highest next-token logit among space-prefixed A through D.
+
+We scored NFC and NFD with each build and unmodified file. A fifth condition scored NFD with the patch and a load-time override setting the key to true. The files remained unchanged. These 3,000 forward passes cover 300 distinct questions. We compare paired outcomes within this CPU run. The b13793 Vulkan scores come from a separate experiment.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.95\linewidth]{../figs/compatibility.pdf}
+\caption{Decomposed prompts on CPU. Parent and patch alone use the original weights and metadata. Patch + NFC enables normalization at load time. The dotted line marks uniform guessing (25\%). Each row summarizes the same 300 items.}
+\label{fig:compat}
+\end{figure}
+
+\paragraph{Token sequences.} We compared hashes of complete token ID sequences with the pinned reference tokenizers. All NFC prompts matched. For NFD, neither unmodified file matched on any question with either build. The override on the parent also gave zero matches in a tokenization-only check. With the patch and override, each model matched on 300 of 300 prompts. Qwen3 used 71,077 tokens instead of 223,031 and HyperCLOVA X used 53,422 instead of 472,347 (Figure~\ref{fig:compat}).
+
+A separate weight-free Qwen2 fixture crossed three builds (b13793, parent, patch) with three metadata states (absent, false, true). Only the patch with true produced identical NFC and NFD token sequences for all 11,172 modern Hangul syllables. The other eight combinations matched none.
+
+\paragraph{Paired answers.} Updating the runtime alone changed zero choices under either input form for both models. For NFD, Qwen3 scored 81/300 on each build and 147/300 with the override on the patch. HyperCLOVA X scored 67/300 on both builds and 72/300 with the override. With the override, every choice matched the corresponding NFC baseline in each model.
+
+\begin{table}[htbp]
+\centering
+\caption{NFD input with the patch and NFC enabled versus the unmodified parent. Changes include moves between two incorrect answers. Gains and losses count transitions into and out of a correct answer. Differences are in percentage points with paired 95\% bootstrap intervals (2,000 question resamples, seed 20261229).}
+\label{tab:compat}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Model & Changes & Gains & Losses & Difference [95\% interval] \\
+\midrule
+Qwen3 0.6B & 212 & 105 & 39 & 22.00 [14.67, 29.67] \\
+HyperCLOVA X SEED 0.5B & 25 & 9 & 4 & 1.67 [$-0.67$, 4.00] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Qwen3 gained 66 correct answers (Table~\ref{tab:compat}). HyperCLOVA X gained five, with an interval spanning zero. It chose A on 288 of 300 questions after normalization. This bias limits what letter accuracy can tell us about reading. The passage swaps in Section~\ref{sec:reading} measure how much the passage itself contributes.
+
 \section{Limitations}
 Time comes from four models of 0.5 to 1 billion parameters and accuracy from models of up to 4 billion. The comparison of sizes covers one model family at 4-bit precision, and much larger commercial models were not tested. Except for the last test of Section~\ref{sec:reading}, every accuracy experiment uses the same 300 questions, so agreement between them is not independent replication. In Section~\ref{sec:reading} only the passage is decomposed, so a failure to read it is not separated from a failure to match it to a composed question. Swapping a decomposed passage still changes the chosen answer in 52 (HyperCLOVA X) and 72 (Qwen3 4B) of 300 questions: the text affects the output, but does not measurably help. In partly decomposed passages the words were chosen at random, unlike real text in which, say, only file names are decomposed.
-The serving result concerns one version of one server. All test sets were translated from English, which may lengthen the Korean side. The multiplier for a Hugging Face tokenizer may differ from that of the library a model was trained with.
+The CPU comparison covers two specific GGUF files and two pinned revisions. Other conversions can carry different metadata. Differences between the Vulkan and CPU scores cannot be attributed to the patch. All test sets were translated from English, which may lengthen the Korean side. The multiplier for a Hugging Face tokenizer may differ from that of the library a model was trained with.
 
 \section{Conclusion}
 For Korean, how text is stored can matter more than which tokenizer reads it. Decomposed Hangul multiplies tokens, and a fully decomposed passage left HyperCLOVA X, Gemma 3 1B and Qwen3 up to 4 billion parameters scoring no higher than without the passage. Gemma 3 4B may read a little of it, but it too loses most of the benefit. A normalizer in the original tokenizer is no guarantee that the server applies it.
-Applications that accept Korean text should normalize it to NFC before the model sees it.
+For models whose reference tokenizers apply NFC, verify token ID equality on representative pairs after conversion. When the runtime omits that step, normalizing input to NFC before tokenization restores the expected input in our tests.
 
 \section*{Availability}
-Code, the analysis plan and all results are at \url{https://github.com/ohhyeongeun/hangul-normalization-llm-cost}. This work was produced with substantial AI assistance and has not been peer reviewed.
+Code, the analysis plan and all results are in the \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/tree/v1.3.0}{versioned repository}. The \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/tree/v1.3.0/validation/nfc30708}{compatibility archive} includes per-question choices, token audits and reproduction scripts. This revision reaggregates the completed CPU run without repeating inference. This work was produced with substantial AI assistance and has not been peer reviewed.
 
 \section*{Acknowledgments}
-Experiments in this work were run and tracked with OpenResearch~\citep{openresearch}.
+The original experiments used OpenResearch~\citep{openresearch}. The CPU evaluation ran on GitHub Actions. Codex assisted with the validation code, analysis, figures and manuscript revision.
 
 \begin{thebibliography}{9}
 \bibitem[Ahia et al.(2023)]{ahia2023} O.~Ahia, S.~Kumar, H.~Gonen, J.~Kasai, D.~R. Mortensen, N.~A. Smith, and Y.~Tsvetkov. Do all languages cost the same? Tokenization in the era of commercial language models. arXiv:2305.13707, 2023.

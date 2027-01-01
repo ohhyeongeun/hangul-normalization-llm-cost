@@ -60,7 +60,7 @@ def unshielded():
     assert big["verdict"] == "some content is read"
     return out + [f"was {p1(c[0])} points [{p1(c[1])}, {p1(c[2])}] composed and {est(d)} decomposed", f"gained {won} questions and lost {lost}", f"$p={p:.3f}$",
                   f"{p1(big['content_lost'][0])} points [{p1(big['content_lost'][1])}, {p1(big['content_lost'][2])}] of the benefit",
-                  f"is read: {p1(d[0])} points [{p1(d[1])}, {p1(d[2])}], against {p1(c[0])} composed", f"{big['n']} questions from {big['passages']} passages",
+                  f"retained a small advantage of {p1(d[0])} points [{p1(d[1])}, {p1(d[2])}], against {p1(c[0])} composed", f"{big['n']} questions from {big['passages']} passages",
                   f"With 1B the same differences were {est(small['right_minus_wrong']['nfc'])} and {est(small['right_minus_wrong']['nfd'])}"]
 
 
@@ -111,7 +111,7 @@ def reading():
 
 expected = [
     f"Across {len(new)} tokenizers released since 2024, Korean takes {min(map(ko, new)):.2f} to {max(map(ko, new)):.2f} times",
-    f"among all {len(T)} tokenizers, including older ones, the {len(plain)} distinct ones that do not recompose it need {min(plain):.1f} to {max(plain):.1f} times",
+    f"among all {len(T)} tokenizers, including older ones, the {len(plain)} distinct ones that do not recompose Hangul need {min(plain):.1f} to {max(plain):.1f} times",
     f"count tokens for {len(T)} tokenizers, {len(by('korea'))} of them from Korean developers", f"which leaves {S['summary']['n_unique']}",
     f"{median(by('global')):.2f} for the {len(by('global'))} from other developers and {median(by('korea')):.2f} for the {len(by('korea'))} from Korean",
     f"it is {median({round(x, 9) for x in by('korea')}):.2f} over distinct tokenizers", f"is {S['summary']['median_lcr_ko']['since_2024']:.2f}.",
@@ -131,7 +131,70 @@ expected = [
     f"{nfd_time(L)} in Llama 3.2 and {nfd_time(G)} in Gemma 3", f"fixed cost of {min(fixed):.2f} to {max(fixed):.2f} seconds",
     *reading(), *unshielded(),
 ]
+
+def compatibility():
+    """Recalculate the CPU results and check token evidence before quoting effects."""
+    import csv
+    import sys
+
+    folder = HERE.parent / "validation" / "nfc30708"
+    sys.path.insert(0, str(folder))
+    from summarize import BOOT, CELLS, MODELS, SEED, analyze
+
+    def load(name):
+        return json.loads((folder / name).read_text(encoding="utf8"))
+
+    with (folder / "paired.csv").open(encoding="utf8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 600 and len(CELLS) == 5
+    report, audit = load("accuracy.json"), load("tokenizer_audit.json")
+    statements = [f"{len(rows)*len(CELLS):,} forward passes", f"{BOOT:,} question resamples, seed {SEED}"]
+    for key, name in (("qwen", "Qwen3 0.6B"), ("hyper", "HyperCLOVA X SEED 0.5B")):
+        items = [row for row in rows if row["model"] == key]
+        assert [int(x["i"]) for x in items] == list(range(300))
+        for row in items:
+            for cell in CELLS:
+                assert row[cell+"_hit"] in {"0", "1"} and row[cell+"_pick"] in list("ABCD")
+            for a, b in [("before_nfc", "after_nfc"), ("before_nfd", "after_nfd"),
+                         ("after_nfc", "enabled_nfd")]:
+                assert all(row[a+k] == row[b+k] for k in ("_pick", "_hit", "_tokens"))
+        stats = analyze(items)
+        assert stats == report[key] and audit[key]["weights_sha256"] == MODELS[key]
+        for build in ("parent", "pr"):
+            for setting in ("ids", "nfc"):
+                for form in ("nfc", "nfd"):
+                    match = form == "nfc" or (build, setting) == ("pr", "nfc")
+                    evidence = audit[key]["conditions"][f"{build}/{setting}/{form}"]
+                    assert evidence["hf_matches"] == (300 if match else 0)
+                    assert evidence["tokens"] == stats["before_nfc" if match else "before_nfd"]["tokens"]
+        effect = stats["before_nfd_to_enabled_nfd"]
+        lo, hi = effect["ci95_pp"]
+        low = f"$-{abs(lo):.2f}$" if lo < 0 else f"{lo:.2f}"
+        interval = f"[{low}, {hi:.2f}]"
+        change = effect["delta_pp"]
+        unit = "percentage points" if key == "qwen" else "points"
+        before, enabled = stats["before_nfd"], stats["enabled_nfd"]
+        short = name.split(" 0.")[0].removesuffix(" SEED")
+        statements.extend([
+            f"{name} & {effect['changes']} & {effect['gains']} & {effect['losses']} & {change:.2f} {interval}",
+            f"{name} gained {change:.2f} {unit} {interval}",
+            f"{short} used {enabled['tokens']:,} " + ("tokens " if key == "qwen" else "") + f"instead of {before['tokens']:,}",
+            f"{short} scored {before['correct']}/300", f"{enabled['correct']}/300",
+        ])
+        if key == "hyper":
+            count = sum(r["enabled_nfd_pick"] == "A" for r in items)
+            statements.extend([f"chose A on {count} of 300", f"chose A on {100*count/300:.0f}\\% of items"])
+    test = load("results.json")
+    assert test["status"] == "PASS" and len(test["rows"]) == 9
+    actual = {(r["build"], r["metadata"]): (r["syllables"], r["syllable_matches"]) for r in test["rows"]}
+    assert actual == {(b, m): (11172, 11172 if (b, m) == ("pr", "true") else 0)
+                      for b in ("b13793", "parent", "pr") for m in ("absent", "false", "true")}
+    statements.append(f"all {actual['pr','true'][1]:,} modern Hangul syllables")
+    return statements
+
+
+expected.extend(compatibility())
 wrong = [e for e in expected if e not in tex]
 assert not wrong, "\n".join(wrong)
 assert all(W[m]["served_tokenizer"]["nfc_first_restores"] == 300 for m in W) and served(Q)["identical_prompts"] == served(H)["identical_prompts"] == 0
-print(len(expected), "statements match results/")
+print(len(expected), "statements match results/ and validation/nfc30708/")
