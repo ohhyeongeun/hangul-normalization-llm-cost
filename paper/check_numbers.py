@@ -194,7 +194,51 @@ def compatibility():
 
 
 expected.extend(compatibility())
+
+def position_results():
+    """Check the manuscript against all 2,400 archived HyperCLOVA X evaluations."""
+    import sys
+    folder = HERE.parent / "validation/hyper14"
+    sys.path.insert(0, str(folder))
+    from analyze import analyze, archived, table
+
+    data = archived()
+    results = analyze(data)
+    assert results == json.loads((folder / "summary.json").read_text())
+    assert table(data) == (folder / "choices.csv").read_text()
+    cells = results["cells"]
+    checks = [f"{len(data):,} new inferences",
+              f"{results['order_checks']['ko_changed']['n']} changed the order",
+              "on {} original and {} shuffled items".format(
+                  cells["ko_fixed"]["gold_positions"][0], cells["ko_shuffle"]["gold_positions"][0])]
+    labels = ["English & Fixed", "English & Shuffled", "Korean & Fixed",
+              "Korean & Shuffled", "Korean & Shuffled, raw"]
+    for label, c in zip(labels, ["en_fixed","en_shuffle","ko_fixed","ko_shuffle","ko_shuffle_raw"]):
+        r = cells[c]
+        checks.append(f"{label} & " + " & ".join(str(x) for x in r["positions"])
+                      + f" & {r['correct']} & {r['pct']:.2f}\\%")
+    for label, c in zip(["Fixed","Shuffled","Shuffled, raw"], ["text_fixed","text_shuffle","text_shuffle_raw"]):
+        r = cells[c]
+        checks.append(f"{label} & {r['valid']} & {r['correct']} & {r['pct']:.2f}\\% & "
+                      f"{r['status'].get('limit',0)} & {r['mention_correct']}")
+    for name in ["en_fixed_to_ko_fixed_A","en_fixed_to_ko_fixed_accuracy","ko_fixed_to_ko_shuffle_accuracy",
+                 "ko_shuffle_raw_to_ko_shuffle_accuracy","text_shuffle_raw_to_text_shuffle_accuracy"]:
+        e = results["effects"][name]
+        checks.append(f"{{{e['delta']:.2f}}}{{{e['ci'][0]:.2f}}}{{{e['ci'][1]:.2f}}}")
+    checks.extend([
+        f"from {cells['ko_shuffle_raw']['pct']:.2f}\\% to {cells['ko_shuffle']['pct']:.2f}\\%",
+        "same content was selected in {} pairs with English labels and {} with Korean labels".format(
+            results["order_checks"]["en_changed"]["same_content"], results["order_checks"]["ko_changed"]["same_content"]),
+        "in {} of 224 pairs, compared with {} of 224".format(
+            results["order_checks"]["en_first_moved"]["same_content"], results["order_checks"]["ko_first_moved"]["same_content"]),
+        "Of these {} and {} exact matches, {} and {} respectively".format(
+            cells["text_fixed"]["valid"], cells["text_shuffle"]["valid"], cells["text_fixed"]["first"], cells["text_shuffle"]["first"]),
+    ])
+    return checks
+
+
+expected.extend(position_results())
 wrong = [e for e in expected if e not in tex]
 assert not wrong, "\n".join(wrong)
 assert all(W[m]["served_tokenizer"]["nfc_first_restores"] == 300 for m in W) and served(Q)["identical_prompts"] == served(H)["identical_prompts"] == 0
-print(len(expected), "statements match results/ and validation/nfc30708/")
+print(len(expected), "statements match results/ and validation/")

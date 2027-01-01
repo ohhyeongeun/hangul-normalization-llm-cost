@@ -192,6 +192,74 @@ def compatibility(report):
     save(fig, str(HERE / "paired_effect"))
 
 
+def position_study(report):
+    """Plot displayed positions separately from answer correctness."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+    values = report["cells"]
+    rows = ["en_fixed", "en_shuffle", "ko_fixed", "ko_shuffle", "ko_shuffle_raw"]
+    labels = ["English · fixed", "English · shuffled", "Korean · fixed",
+              "Korean · shuffled", "Korean · raw NFD"]
+    fig, (a,b) = plt.subplots(1, 2, figsize=(WIDE, 2.58), sharey=True,
+                               gridspec_kw={"width_ratios": [1.45, 1]})
+    fig.subplots_adjust(left=.215, right=.98, top=.73, bottom=.21, wspace=.12)
+    positions = [4.5,3.5,2.25,1.25,0]
+    colors = ["#005C92","#52A8BB","#E69F43","#CDD7DC"]
+    for y, key in zip(positions, rows):
+        left = 0
+        r = values[key]
+        for k, n in enumerate(r["positions"]):
+            a.barh(y, n, left=left, height=.69, color=colors[k], edgecolor="white", lw=.45)
+            if n >= 28:
+                a.text(left+n/2, y, str(n), ha="center", va="center", fontsize=7.2,
+                       color="white" if k==0 else "#102C3E", weight="bold" if k==0 else "normal")
+            left += n
+        b.barh(y, r["pct"], height=.54, color="#244759")
+        b.text(r["pct"]+1.4, y, f'{r["pct"]:.1f}%', va="center", fontsize=7.5, color="#132D40")
+    a.set_yticks(positions, labels, fontsize=7.2)
+    a.tick_params(axis="y", length=0)
+    a.set_ylabel("Prompt and order", fontsize=7.5)
+    a.set_xlim(0,300)
+    a.set_xticks([0,75,150,225,300])
+    a.set_xlabel("Displayed choices (count)")
+    a.legend(handles=[Patch(color=x, label=k) for k,x in zip("ABCD",colors)], loc="lower left",
+             ncols=4, bbox_to_anchor=(0,1.0), borderaxespad=0, columnspacing=1.0)
+    b.spines["left"].set_visible(False)
+    b.grid(False)
+    a.grid(False)
+    b.tick_params(axis="y", length=0)
+    b.set_xlim(0,max(75, max(values[k]["pct"] for k in rows)+19))
+    b.set_xticks([0,25,50,75])
+    b.axvline(25, color="#999999", linestyle=":", lw=.9, zorder=0)
+    b.set_xlabel("Correct answers (%)")
+    for ax, title in zip((a,b), ["(a)   Position selected", "(b)   Letter accuracy"]):
+        ax.text(0,1.32,title,transform=ax.transAxes,fontsize=8.7,weight="bold",va="bottom")
+    save(fig, str(HERE / "positions"))
+
+    fig, ax = plt.subplots(figsize=(WIDE, 2.16))
+    fig.subplots_adjust(left=.234, right=.972, top=.76, bottom=.25)
+    rows = ["text_fixed","text_shuffle","text_shuffle_raw"]
+    colors = ["#006891","#E6A444","#DBE3E7"]
+    for y, key in zip([2,1,0],rows):
+        r = values[key]
+        left = 0
+        for j, n in enumerate([r["correct"],r["valid"]-r["correct"],300-r["valid"]]):
+            ax.barh(y,n,left=left,height=.61,color=colors[j],edgecolor="white",lw=.6)
+            if n>=18:
+                ax.text(left+n/2,y,str(n),ha="center",va="center",fontsize=8,weight="bold",
+                        color="white" if j==0 else "#132D40")
+            left+=n
+    ax.set_yticks([2,1,0],["Fixed · NFC on","Shuffled · NFC on","Shuffled · raw NFD"],fontsize=7.5)
+    ax.set_xlabel("Unrestricted Korean responses (count)")
+    ax.grid(False)
+    ax.set_xlim(0,300)
+    ax.set_xticks([0,50,100,150,200,250,300])
+    ax.tick_params(axis="y",length=0)
+    ax.legend(handles=[Patch(color=x,label=k) for k,x in zip(["Exact, correct","Exact, incorrect","No unique exact match"],colors)],
+              ncols=3,loc="lower left",bbox_to_anchor=(0,1.05),borderaxespad=0,columnspacing=1)
+    save(fig, str(HERE / "generation"))
+
+
 if __name__ == "__main__":
     read = lambda n: json.loads((HERE.parent / "results" / n).read_text(encoding="utf8"))
     use_style()
@@ -203,3 +271,4 @@ if __name__ == "__main__":
     cost(read("cost.json")["summary"])
     reading(read("dose.json")["summary"], read("size.json")["summary"])
     compatibility(json.loads((HERE.parent / "validation/nfc30708/accuracy.json").read_text()))
+    position_study(json.loads((HERE.parent / "validation/hyper14/summary.json").read_text()))

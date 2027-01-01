@@ -1,0 +1,91 @@
+name: HyperCLOVA X position and generation study
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build pinned CPU inference runner
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y ninja-build
+          NATIVE=OFF JOBS=4 bash validation/nfc30708/build_reader.sh
+          mkdir -p src
+          curl -fsSL --retry 4 https://codeload.github.com/ggml-org/llama.cpp/tar.gz/1daa229079e1959310c27f60f71bcc52cddd8a62 -o src.tgz
+          tar -xzf src.tgz -C src --strip-components=1
+          (cd src && sha256sum --quiet -c ../validation/nfc30708/checksums/h.sha256)
+          bash validation/hyper14/compile.sh src
+          tar czf runner.tgz hyper14 libpr
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runner
+          path: runner.tgz
+          retention-days: 1
+  evaluate:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: runner
+      - run: tar xzf runner.tgz
+      - name: Run both NFD conditions
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 https://huggingface.co/mradermacher/HyperCLOVAX-SEED-Text-Instruct-0.5B-GGUF/resolve/7331ed116c4dc7e23f5212f58b440b74945bd336/HyperCLOVAX-SEED-Text-Instruct-0.5B.Q8_0.gguf -o hyper.full
+          python3 -c 'from data import belebele; belebele(["eng_Latn", "kor_Hang"])'
+          python3 validation/hyper14/run.py on "$PART" 20 2 >on.jsonl 2>on.log &
+          on_pid=$!
+          python3 validation/hyper14/run.py off "$PART" 20 2 >off.jsonl 2>off.log &
+          off_pid=$!
+          wait "$on_pid" || { tail on.log; exit 1; }
+          wait "$off_pid" || { tail off.log; exit 1; }
+          test "$(cat on.jsonl off.jsonl | wc -l)" -eq 120
+          cat on.jsonl off.jsonl >"shard-$PART.jsonl"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hyper14-${{ matrix.part }}
+          path: 'shard-*.jsonl'
+          retention-days: 7
+  aggregate:
+    needs: evaluate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: hyper14-*
+          path: measured
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install numpy==2.6.0 tokenizers==0.23.3
+          curl -fsSL --retry 4 https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B/resolve/3da5046fb0195d14f2497de198136987d35fd644/tokenizer.json -o hyper.tokenizer.json
+          python validation/hyper14/audit.py hyper.tokenizer.json >audit.jsonl
+          python validation/hyper14/analyze.py measured audit.jsonl repeat
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reproduced-study
+          path: repeat/
+          retention-days: 7
+      - run: diff -u validation/hyper14/summary.json repeat/summary.json

@@ -9,17 +9,18 @@
 
 \title{Same Glyphs, Broken Input: The Cost of Korean and of\\Decomposed Hangul in Language Models}
 \author{ohhyeongeun}
-\date{Version 1.3.0 \quad 1 January 2027}
+\date{Version 1.4.0 \quad 1 January 2027}
 \hypersetup{pdftitle={Same Glyphs, Broken Input: The Cost of Korean and of Decomposed Hangul in Language Models},
-pdfauthor={ohhyeongeun},pdfsubject={Korean tokenization and reading comprehension, v1.3.0}}
+pdfauthor={ohhyeongeun},pdfsubject={Korean tokenization and reading comprehension, v1.4.0}}
 
+\newcommand{\pairedchange}[3]{\ensuremath{#1\;[#2,\,#3]}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
 Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the tokens of English for parallel text. Unicode decomposition has a larger effect. We find that among all 27 tokenizers, including older ones, the 16 distinct ones that do not recompose Hangul need 2.5 to 11.3 times as many tokens for decomposed Korean (NFD) as for composed Korean (NFC).
 With decomposed passages, the accuracy advantage of the correct passage over a mismatched one is 0.7 points [$-3.0$, 4.3] in HyperCLOVA X and $-0.3$ [$-4.7$, 3.7] in Qwen3 4B, against 17.7 and 40.0 points for composed text. On new questions, Gemma 3 4B retained a small advantage of 6.7 points [0.7, 12.5], against 35.0 composed.
-A follow-up on 300 Korean Belebele questions found that two existing GGUF files lacked an NFC setting. Updating llama.cpp to the tested patch alone changed no answers. Explicitly enabling NFC on that build restored the composed token sequences and choices for every item in both models. Qwen3 0.6B gained 22.00 percentage points [14.67, 29.67]. HyperCLOVA X SEED 0.5B gained 1.67 points [$-0.67$, 4.00] and chose A on 96\% of items. Token recovery was consistent across models, while evidence for higher accuracy depended on the model and scoring format.
+A follow-up on 300 Korean Belebele questions found that two existing GGUF files lacked an NFC setting. Updating llama.cpp to the tested patch alone changed no answers. Explicitly enabling NFC on that build restored the composed token sequences and choices for every item in both models. Qwen3 0.6B gained 22.00 percentage points [14.67, 29.67]. HyperCLOVA X SEED 0.5B gained 1.67 points [$-0.67$, 4.00] and chose A on 96\% of items. In 2,400 new HyperCLOVA X evaluations with decomposed input, switching from English to Korean field labels with NFC enabled and order fixed reduced A selection from 96\% to 17\%. Accuracy rose from 24\% to 51\%. Shuffling alone left English-label accuracy at 24\%. For shuffled Korean prompts, enabling NFC raised accuracy from 25.33\% to 55.00\%. Unrestricted Korean generation reproduced the correct option exactly on 19 of 300 items in each normalized order.
 \end{abstract}
 
 \section{Introduction}
@@ -30,7 +31,7 @@ The two forms are canonically equivalent and look the same, so a user cannot see
 
 Our original study asked four questions. How many more tokens does Korean take than English in current tokenizers? What does decomposition do to that number? Does it also change the answers?
 And does measured time follow the token count?
-A subsequent compatibility test asks whether updating the runtime restores normalization for existing model files (Section~\ref{sec:compat}).
+A compatibility test asks whether updating the runtime restores normalization for existing model files (Section~\ref{sec:compat}). We then vary the prompt language, option order and response format to investigate position bias in HyperCLOVA X (Section~\ref{sec:position}).
 
 The first question has been studied, and our values for GPT-4 and GPT-4o agree with earlier ones \citep{ruf2026}. The nearest work to the third is that of \citet{lee2026}, who show that jamo-level typing errors reduce accuracy in Korean.
 Our text contains no errors: only its encoding changes. \citet{ghosh2026} study alternative tokenizations of an unchanged string, whereas here the string itself changes while its meaning and appearance do not.
@@ -211,16 +212,88 @@ HyperCLOVA X SEED 0.5B & 25 & 9 & 4 & 1.67 [$-0.67$, 4.00] \\
 
 Qwen3 gained 66 correct answers (Table~\ref{tab:compat}). HyperCLOVA X gained five, with an interval spanning zero. It chose A on 288 of 300 questions after normalization. This bias limits what letter accuracy can tell us about reading. The passage swaps in Section~\ref{sec:reading} measure how much the passage itself contributes.
 
+\section{Does HyperCLOVA X follow the first option?}\label{sec:position}
+The strong A preference in Section~\ref{sec:compat} confounds a letter score with a response habit. We reran HyperCLOVA X SEED 0.5B on the same questions to test three changes to evaluation. No weights were updated.
+
+\paragraph{Design.} On the patched CPU build we ran eight conditions per question, for 2,400 new inferences. All requests used NFD. In six conditions the load-time NFC override was active. Before decoding we required the entire token sequence to equal that of the corresponding composed prompt. Two shuffled Korean conditions also ran with the key missing. For all eight conditions we independently checked token IDs against the pinned tokenizer, disabling its normalizer for the missing-key comparison.
+
+For letter scores we crossed English and Korean field names with fixed and shuffled options. Only the labels for passage, question and answer changed language. The answer candidates remained space-prefixed A through D. We generated one permutation per item by ranking the four labels by a seeded hash (seed 20270101), independently of the answer. We reused that permutation across conditions. We measured A by displayed position and scored content after reversing the permutation. Of 300 permutations, 286 changed the order. The first position held the correct option on 68 original and 67 shuffled items.
+
+\paragraph{Unrestricted generation.} We removed the letters and asked in Korean for the exact text of one bullet in the model's chat format. Greedy decoding stopped at an end marker or 128 tokens. Unlike the grammar-constrained experiment in Section~\ref{sec:reading}, this allowed explanations and answers outside the options. We counted only exact matches after NFC and trimming outer whitespace. The item with duplicate options, capped responses and unmatched text all counted as incorrect. A secondary check looked for a single option as a verbatim substring, even inside a longer response. A one-item pilot motivated this diagnostic before the full run. It can count negated mentions and miss paraphrases.
+
+\paragraph{Estimation.} We resampled paired questions 2,000 times (seed 20270101) for descriptive 95\% percentile intervals. The same items recur across conditions. We made no adjustment for multiple comparisons. This follows the \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/blob/3742121b136be5f50d4f3516a8d104315978520c/validation/hyper14/DESIGN.md}{exploratory design} recorded before the complete run.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.97\linewidth]{../figs/positions.pdf}
+\caption{HyperCLOVA X on the same 300 questions per row. Counts refer to displayed positions. The last row uses shuffled Korean options with the NFC key missing. All other rows enable NFC. The vertical dotted line indicates 25\% accuracy.}
+\label{fig:position}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Displayed letter counts and correct answers out of 300. Raw means that the GGUF lacks the NFC key and no override was supplied.}
+\small
+\begin{tabular}{llrrrrrr}
+\toprule
+Field labels & Order & A & B & C & D & Correct & Accuracy \\
+\midrule
+English & Fixed & 288 & 7 & 3 & 2 & 72 & 24.00\% \\
+English & Shuffled & 287 & 7 & 3 & 3 & 72 & 24.00\% \\
+Korean & Fixed & 51 & 79 & 81 & 89 & 153 & 51.00\% \\
+Korean & Shuffled & 55 & 65 & 68 & 112 & 165 & 55.00\% \\
+Korean & Shuffled, raw & 285 & 4 & 10 & 1 & 76 & 25.33\% \\
+\bottomrule
+\end{tabular}
+\label{tab:letter14}
+\end{table}
+
+\paragraph{Field language and order.} With NFC enabled, the English baseline reproduced all 300 choices from Section~\ref{sec:compat}. Switching to Korean labels at fixed order changed A selection from 96\% to 17\%, a difference of \pairedchange{-79.00}{-83.67}{-74.33} percentage points. Accuracy rose from 24\% to 51\%, a difference of \pairedchange{27.00}{19.00}{35.00} points (124 gains, 43 losses). Shuffling with English labels still yielded 287 A choices. With Korean labels, shuffling raised the observed score to 55\%, a change of \pairedchange{4.00}{-1.33}{9.33} points. The interval includes zero (Figure~\ref{fig:position}, Table~\ref{tab:letter14}).
+
+Across the 286 reordered items, the same content was selected in 66 pairs with English labels and 169 with Korean labels. When the first option moved, English labels led to the same underlying choice in 6 of 224 pairs, compared with 130 of 224 under Korean labels. Position sensitivity persisted. With Korean labels and shuffled options, the model chose D 112 times although D was correct on 67 items. Without normalization the same shuffled Korean prompt elicited 285 A choices. Enabling NFC increased accuracy by \pairedchange{29.67}{21.67}{37.33} points.
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.94\linewidth]{../figs/generation.pdf}
+\caption{Unrestricted Korean answer generation. The bars partition all 300 responses in each condition. A response that explains the right answer can fail the exact-match criterion.}
+\label{fig:generation}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Free generation out of 300. Matched counts a unique exact answer, correct counts a correct exact answer, and capped counts runs reaching 128 tokens. Mention counts a single verbatim match to the correct option within a response, including exact answers when unambiguous.}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Order & Matched & Correct & Accuracy & Capped & Mention \\
+\midrule
+Fixed & 45 & 19 & 6.33\% & 51 & 86 \\
+Shuffled & 42 & 19 & 6.33\% & 59 & 80 \\
+Shuffled, raw & 0 & 0 & 0.00\% & 299 & 0 \\
+\bottomrule
+\end{tabular}
+\label{tab:gen14}
+\end{table}
+
+\paragraph{Generation and scoring.} With NFC enabled, only 45 original-order and 42 shuffled responses exactly matched a unique option. Each order yielded 19 correct answers out of 300 (6.33\%). Of these 45 and 42 exact matches, 22 and 20 respectively were the first bullet. On the 286 items with changed order, just 24 outputs matched an option in both orders, of which 20 selected the same content. The small matched subset precludes a general claim of order invariance.
+
+Without normalization, 299 of 300 responses reached the length cap and none matched an option. Enabling NFC with shuffled options changed exact accuracy by \pairedchange{6.33}{3.67}{9.33} points. The secondary substring check found the correct option alone among the four strings in 86 fixed and 80 shuffled responses with NFC enabled (Figure~\ref{fig:generation}, Table~\ref{tab:gen14}). The gap between these counts and exact scores illustrates the sensitivity to output format.
+
+
 \section{Limitations}
 Time comes from four models of 0.5 to 1 billion parameters and accuracy from models of up to 4 billion. The comparison of sizes covers one model family at 4-bit precision, and much larger commercial models were not tested. Except for the last test of Section~\ref{sec:reading}, every accuracy experiment uses the same 300 questions, so agreement between them is not independent replication. In Section~\ref{sec:reading} only the passage is decomposed, so a failure to read it is not separated from a failure to match it to a composed question. Swapping a decomposed passage still changes the chosen answer in 52 (HyperCLOVA X) and 72 (Qwen3 4B) of 300 questions: the text affects the output, but does not measurably help. In partly decomposed passages the words were chosen at random, unlike real text in which, say, only file names are decomposed.
+The position study tests one small model and one permutation per item. Intervals condition on those permutations. The generation task changes the template, the presentation of options and the decoding rule together. Exact match measures the ability to return the requested text and can understate semantic accuracy.
 The CPU comparison covers two specific GGUF files and two pinned revisions. Other conversions can carry different metadata. Differences between the Vulkan and CPU scores cannot be attributed to the patch. All test sets were translated from English, which may lengthen the Korean side. The multiplier for a Hugging Face tokenizer may differ from that of the library a model was trained with.
 
 \section{Conclusion}
 For Korean, how text is stored can matter more than which tokenizer reads it. Decomposed Hangul multiplies tokens, and a fully decomposed passage left HyperCLOVA X, Gemma 3 1B and Qwen3 up to 4 billion parameters scoring no higher than without the passage. Gemma 3 4B may read a little of it, but it too loses most of the benefit. A normalizer in the original tokenizer is no guarantee that the server applies it.
 For models whose reference tokenizers apply NFC, verify token ID equality on representative pairs after conversion. When the runtime omits that step, normalizing input to NFC before tokenization restores the expected input in our tests.
 
+For HyperCLOVA X, Korean field labels with NFC substantially reduced selection of A. Shuffling exposed remaining position effects. For this model we recommend reporting the full distribution of positions alongside accuracy and reporting response coverage for unrestricted generation.
+
 \section*{Availability}
-Code, the analysis plan and all results are in the \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/tree/v1.3.0}{versioned repository}. The \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/tree/v1.3.0/validation/nfc30708}{compatibility archive} includes per-question choices, token audits and reproduction scripts. This revision reaggregates the completed CPU run without repeating inference. This work was produced with substantial AI assistance and has not been peer reviewed.
+Code, the analysis plan and all results are in the \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/tree/v1.4.0}{versioned repository}. The \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/tree/v1.4.0/validation/nfc30708}{compatibility archive} includes per-question choices, token audits and reproduction scripts. The \href{https://github.com/ohhyeongeun/hangul-normalization-llm-cost/tree/v1.4.0/validation/hyper14}{position study archive} contains the new CPU measurements, answer mappings, analysis and reproduction instructions. We provide derived records and hashes without reproducing benchmark text or model weights. This work was produced with substantial AI assistance and has not been peer reviewed.
 
 \section*{Acknowledgments}
 The original experiments used OpenResearch~\citep{openresearch}. The CPU evaluation ran on GitHub Actions. Codex assisted with the validation code, analysis, figures and manuscript revision.

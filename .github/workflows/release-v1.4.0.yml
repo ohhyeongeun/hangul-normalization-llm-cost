@@ -1,0 +1,36 @@
+name: Publish paper v1.4.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.4.0.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'ohhyeongeun/hangul-normalization-llm-cost' && github.event.before == '92ededb69b338fe3f78c29bf614983d874b0dddc'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify and package reviewed files
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx 'version: 1.4.0' CITATION.cff
+          sha256sum -c paper/SHA256SUMS-v1.4.0
+          mkdir dist
+          cp paper/main.pdf dist/hangul-normalization-llm-cost-v1.4.0.pdf
+          zip -q dist/figures-and-results-v1.4.0.zip figs/*.pdf figs/*.svg \
+            validation/nfc30708/{paired.csv,accuracy.json,results.json,tokenizer_audit.json} \
+            validation/hyper14/{summary.json,choices.csv,records.jsonl.gz,DESIGN.md,README.md,runs.json}
+          (cd dist && sha256sum *.pdf *.zip > SHA256SUMS)
+      - name: Create release at the reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release create v1.4.0 --target "$GITHUB_SHA" \
+            --title "v1.4.0 · HyperCLOVA X answer position and Korean generation" \
+            --notes-file paper/RELEASE-v1.4.0.md dist/*.pdf dist/*.zip dist/SHA256SUMS

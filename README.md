@@ -1,10 +1,10 @@
 # 한국어는 AI에서 얼마나 더 비싼가: 토큰, 시간, 그리고 풀린 자모
 
-**v1.3.0 · 2027-01-01**  |  [영문 논문 PDF](paper/main.pdf) · [LaTeX 원문](paper/main.tex) · [호환성 검증](validation/nfc30708/README.md) · [릴리스](https://github.com/ohhyeongeun/hangul-normalization-llm-cost/releases/tag/v1.3.0)
+**v1.4.0 · 2027-01-01**  |  [영문 논문 PDF](paper/main.pdf) · [LaTeX 원문](paper/main.tex) · [HyperCLOVA X 재검증](validation/hyper14/README.md) · [호환성 검증](validation/nfc30708/README.md) · [릴리스](https://github.com/ohhyeongeun/hangul-normalization-llm-cost/releases/tag/v1.4.0)
 
-> **Abstract.** Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the English tokens. In the full survey of 27 tokenizers, the 16 distinct ones that leave Hangul decomposed need 2.5 to 11.3 times as many tokens for NFD as for NFC. Decomposition eroded the benefit of the correct passage on Korean reading questions. In a follow-up with two existing GGUF files lacking the NFC key, the tested llama.cpp patch alone changed no choices. Enabling NFC on the patched runtime restored all 300 composed token sequences and choices per model. Qwen3 0.6B gained 22.00 percentage points [14.67, 29.67]. HyperCLOVA X SEED 0.5B gained 1.67 points [−0.67, 4.00] and chose A on 96% of items.
+> **Abstract.** Across 22 tokenizers released since 2024, Korean takes 0.89 to 1.92 times the English tokens. In the full survey of 27 tokenizers, the 16 distinct ones that leave Hangul decomposed need 2.5 to 11.3 times as many tokens for NFD as for NFC. Decomposition eroded the benefit of the correct passage on Korean reading questions. In a follow-up with two existing GGUF files lacking the NFC key, the tested llama.cpp patch alone changed no choices. Enabling NFC on the patched runtime restored all 300 composed token sequences and choices per model. Qwen3 0.6B gained 22.00 percentage points [14.67, 29.67]. HyperCLOVA X SEED 0.5B gained 1.67 points [−0.67, 4.00] and chose A on 96% of items. A further 2,400 HyperCLOVA X inferences showed that Korean field names reduced A selection to 17% and raised accuracy to 51% at fixed order with NFC. With shuffled Korean options, NFC activation raised accuracy from 25.33% to 55.00%. Unrestricted generation matched the correct option exactly on only 19/300 items in each normalized order.
 
-AI의 도움을 받은 연구 초안이며 동료 심사를 거치지 않았습니다. v1.3.0은 기존 논문에 CPU 호환성 실험을 별도 절로 추가했습니다. [기존 실행](https://github.com/ohhyeongeun/hangul-normalization-llm-cost/actions/runs/53099490466)의 추론 기록을 다시 집계했고, 개정 과정에서 모델 추론을 반복하지 않았습니다.
+AI의 도움을 받은 연구 초안이며 동료 심사를 거치지 않았습니다. v1.4.0은 한국어 Belebele 300문항을 8개 조건에서 실제로 다시 실행한 결과를 5절에 추가했습니다. v1.3.0의 CPU 실험과 초기 Vulkan 실험은 기존 수치를 유지했습니다.
 
 ## 결론
 
@@ -37,6 +37,34 @@ AI의 도움을 받은 연구 초안이며 동료 심사를 거치지 않았습�
 - 1보다 작은 값이 영어보다 싸다는 뜻만은 아닙니다. A.X는 영어에 GPT-4o보다 7% 많은 토큰을 씁니다. 그래도 한국어 토큰은 GPT-4o의 영어보다 5% 적습니다.
 - 다른 말뭉치(NTREX-128)로 재도 순위가 거의 같습니다(순위상관 0.99).
 - 토큰당 요금이 같다면 입력 요금의 비율은 토큰 비율과 같습니다. 서비스별 실제 요금은 비교하지 않았습니다.
+
+## v1.4.0 · 한국어 표제어와 보기 순서가 답에 미치는 영향
+
+**NFC를 켠 뒤 표제어를 한국어로 바꾸는 것이 가장 효과적이었습니다.** HyperCLOVA X SEED 0.5B에서 지문, 질문, 보기 내용과 순서를 유지하고 영어 표제어만 한국어로 바꾸자 A 선택률은 96%에서 17%로 내려가고 정답률은 24%에서 51%로 올랐습니다. 영어 표제어로 보기만 섞은 경우에는 여전히 300문항 중 287번 A를 골랐습니다.
+
+[설계와 재현 방법](validation/hyper14/README.md) · [문항별 선택](validation/hyper14/choices.csv) · [집계와 신뢰구간](validation/hyper14/summary.json) · [실행 기록](validation/hyper14/runs.json)
+
+![영어 및 한국어 표제어와 보기 순서에 따른 A부터 D까지의 선택 횟수와 정답률](figs/positions.svg)
+
+| NFD 입력 · 표제어 | 보기 순서 | NFC 키 | A 선택 | 정답 수 | 정답률 |
+|---|---|---|---:|---:|---:|
+| 영어 | 원래 순서 | 켬 | 288 | 72 | 24.00% |
+| 영어 | 무작위 | 켬 | 287 | 72 | 24.00% |
+| 한국어 | 원래 순서 | 켬 | 51 | 153 | 51.00% |
+| 한국어 | 무작위 | 켬 | 55 | 165 | 55.00% |
+| 한국어 | 무작위 | 누락 | 285 | 76 | 25.33% |
+
+- **표제어 효과**는 원래 순서에서 +27.00%p였습니다. 95% 구간은 +19.00~+35.00%p입니다. 순서가 바뀐 286문항 중 같은 보기 내용을 다시 고른 횟수는 영어 66회, 한국어 169회였습니다.
+- **보기 순서 효과**는 한국어에서 +4.00%p로 95% 구간이 −1.33~+9.33%p입니다. 무작위화의 추가 이득은 확정할 수 없습니다. 섞은 뒤 D가 정답인 문항은 67개였지만 D를 112번 골라 위치 편향이 남았습니다.
+- **NFC 활성화 효과**는 한국어 무작위 조건에서 +29.67%p였습니다. 95% 구간은 +21.67~+37.33%p입니다. v1.3.0의 영어 표제어·원래 순서에서처럼 A에 선택이 몰리면 정규화가 주는 이득을 파악하기 어렵습니다.
+
+### 정답 문장 직접 생성
+
+![보기와 정확히 일치한 정답, 오답, 일치하지 않은 응답의 구분](figs/generation.svg)
+
+보기 앞의 A~D를 없애고 정답 문장을 그대로 쓰도록 요청했습니다. 출력 문법을 강제하지 않았습니다. NFC를 켜면 원래 순서에서 45개, 무작위 순서에서 42개가 보기 하나와 정확히 일치했습니다. 그중 **정답 문장과 일치한 응답은 두 조건 모두 19/300개(6.33%)**였습니다. NFC 키가 빠진 무작위 조건은 299건이 128토큰 한도에 도달했고 정답과 일치한 응답이 없었습니다.
+
+설명 속에 정답 보기 하나만 포함해도 인정하는 보조 지표로는 원래 순서 86개, 무작위 80개였습니다. 단순 문자열 포함 여부는 부정문도 인정할 수 있습니다. 문장 일치율을 독해 능력으로 일반화하기 어렵습니다.
 
 ## v1.3.0 추가 검증 · llama.cpp #30708과 기존 GGUF
 
@@ -176,6 +204,8 @@ Qwen3의 원래 토크나이저는 자모를 합쳐 주므로, Qwen3는 풀린 �
 
 ## 한계
 
+- v1.4.0은 한 모델에서 문항마다 무작위 순열을 하나씩 정한 탐색적 실험입니다. 직접 생성에서는 대화 템플릿과 응답 방식이 함께 바뀌었습니다.
+
 - 시간은 0.5~1B 크기의 모델 네 개로, 정답률은 최대 4B까지 쟀습니다. 상용 서비스에 쓰이는 훨씬 큰 모델은 시험하지 못했습니다. 크기 비교는 Qwen3 한 종류의 4비트 파일로 했고(Gemma 3 4B와 1B는 따로 한 번 시험), 크기에 따라 잃는 비율이 달라지는지는 확정하지 못했습니다.
 - 새 문제를 쓴 Gemma 3 시험을 뺀 모든 정답률 시험은 같은 300문제를 씁니다. 여러 시험의 결과가 일치하는 것은 새 문제로 다시 확인한 것과는 다릅니다.
 - FLORES, NTREX, Belebele은 영어에서 번역한 글입니다. 번역문은 원래 한국어로 쓴 글보다 길 수 있습니다.
@@ -201,7 +231,7 @@ uv run --locked python paper/check_numbers.py  # 논문의 수치를 결과와 �
 (cd paper && pdflatex -halt-on-error main.tex && pdflatex -halt-on-error main.tex)  # TeX Live 필요
 ```
 
-CPU 비교의 빌드와 실행 절차는 [검증 안내](validation/nfc30708/README.md)를 따릅니다. 아래는 기존 서버 실험을 새로 실행하는 명령입니다.
+v1.4.0의 추론·채점은 [추가 실험 재현 절차](validation/hyper14/README.md)를 따릅니다. v1.3.0 CPU 비교의 빌드와 실행 절차는 [검증 안내](validation/nfc30708/README.md)를 따릅니다. 아래는 기존 서버 실험을 새로 실행하는 명령입니다.
 
 ```sh
 uv run --locked python run_survey.py  # 토큰 수(약 3분)와 정답률(노트북에서 약 2시간)

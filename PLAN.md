@@ -106,3 +106,7 @@ This entry records a completed post hoc analysis for v1.3.0. It makes no claim o
 - Reuse the original 300 Korean questions. Score NFC and NFD for each build, plus NFD with the override on the patch. Compare token IDs to the pinned reference and pair choices by item. Bootstrap the accuracy difference over questions with 2,000 draws and seed 20261229.
 - Report letter bias and the number of gains and losses. The CPU scores do not isolate the effect of the backend relative to the original Vulkan experiment.
 - Check the three metadata states separately on a vocabulary-only fixture. See [the evidence and scripts](validation/nfc30708/README.md).
+
+## Addition 10 · Response position in HyperCLOVA X (1 January 2027)
+
+The [evaluation design](validation/hyper14/DESIGN.md) was committed with the runner before the full evaluation. It records prior results and a one-item pilot. The choice of model, prompts and endpoints was informed by those observations. This is an exploratory follow-up on the same questions. It does not change any original hypothesis or score.

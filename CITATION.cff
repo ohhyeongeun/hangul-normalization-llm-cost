@@ -4,7 +4,7 @@ title: "Same Glyphs, Broken Input: The Cost of Korean and of Decomposed Hangul i
 type: software
 authors:
   - alias: ohhyeongeun
-version: 1.3.0
+version: 1.4.0
 date-released: 2027-01-01
 license: MIT
 repository-code: "https://github.com/ohhyeongeun/hangul-normalization-llm-cost"
