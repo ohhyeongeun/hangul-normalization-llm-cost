@@ -5,6 +5,7 @@ import json
 import os
 import random
 import tarfile
+import tempfile
 import unicodedata as U
 import urllib.request
 
@@ -14,20 +15,42 @@ CACHE = os.environ.get("KTC_CACHE", os.path.join(os.path.expanduser("~"), ".cach
 FLORES_SHA256 = "b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6"
 
 
-def get(url, name, sha=None):
+def get(url, name, sha=None, validate=None):
+    """Read a validated cache entry or atomically publish a new validated download."""
     path = os.path.join(CACHE, name)
-    if not os.path.exists(path):
+
+    def checked(blob):
+        if sha and hashlib.sha256(blob).hexdigest() != sha:
+            raise ValueError(f"checksum mismatch: {name}")
+        if validate is not None:
+            validate(blob)
+        return blob
+
+    try:
+        with open(path, "rb") as f:
+            blob = f.read()
+    except FileNotFoundError:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         req = urllib.request.Request(url, headers={"User-Agent": "python-research-script"})
-        blob = urllib.request.urlopen(req, timeout=120).read()
-        with open(path + ".part", "wb") as f:
-            f.write(blob)
-        os.replace(path + ".part", path)
-    with open(path, "rb") as f:
-        blob = f.read()
-    if sha and hashlib.sha256(blob).hexdigest() != sha:
-        raise ValueError(f"checksum mismatch: {name}")
-    return blob
+        with urllib.request.urlopen(req, timeout=120) as response:
+            blob = checked(response.read())
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=os.path.dirname(path), prefix=os.path.basename(path) + ".",
+                suffix=".part", delete=False,
+            ) as f:
+                tmp = f.name
+                f.write(blob)
+            os.replace(tmp, path)
+        finally:
+            if tmp is not None:
+                try:
+                    os.unlink(tmp)
+                except FileNotFoundError:
+                    pass
+        return blob
+    return checked(blob)
 
 
 def flores():
@@ -54,15 +77,29 @@ def ntrex():
     return text, docs
 
 
+def _belebele_rows(blob, lang):
+    rows = {}
+    for line in blob.decode("utf8").split("\n"):
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        key = (r["link"], r["question_number"])
+        if key in rows:
+            raise ValueError(f"Belebele {lang}: duplicate question key")
+        rows[key] = r
+    if len(rows) != 900:
+        raise ValueError(f"Belebele {lang}: {len(rows)} questions")
+    return rows
+
+
 def belebele(langs, n=N_QUESTIONS):
     """The same n seeded questions in every language, one per passage: {language: rows}. row["link"] names the passage."""
     base = f"https://huggingface.co/datasets/facebook/belebele/resolve/{BELEBELE_SHA}/data/"
     rows = {}
     for l in langs:
-        items = map(json.loads, filter(None, get(base + f"{l}.jsonl", f"belebele/{l}.jsonl").decode("utf8").split("\n")))
-        rows[l] = {(r["link"], r["question_number"]): r for r in items}
-        if len(rows[l]) != 900:
-            raise ValueError(f"Belebele {l}: {len(rows[l])} questions")
+        blob = get(base + f"{l}.jsonl", f"belebele/{l}.jsonl",
+                   validate=lambda b: _belebele_rows(b, l))
+        rows[l] = _belebele_rows(blob, l)
     rng, by_link = random.Random(SEED), {}
     for link, q in sorted(rows[langs[0]]):
         by_link.setdefault(link, []).append(q)
